@@ -123,8 +123,41 @@ original development database, 22 test-script "devices" had been stored as
 Refusals (then the socket closes): `INVALID_HANDSHAKE`, `SESSION_NOT_FOUND`,
 `SESSION_NOT_ACTIVE`, `SESSION_PROTOCOL_CONFLICT`, `DEVICE_UNAUTHORIZED`,
 `REGISTERED_DEVICE_DECLARED_SIMULATED`, `SIMULATION_DISABLED`,
-`DEVICE_ALREADY_ATTACHED`, `DEVICE_MISMATCH`. The firmware halts on the
-terminal ones instead of reconnecting in a loop.
+`DEVICE_ALREADY_ATTACHED`, `DEVICE_MISMATCH`, and on the auto route
+`NO_WAITING_SESSION`, `AUTO_JOIN_DISABLED`. With a fixed session id the
+firmware halts on the terminal ones instead of reconnecting in a loop; in
+auto-join mode it treats the session ones (`SESSION_*`, `NO_WAITING_SESSION`,
+`DEVICE_ALREADY_ATTACHED`, `DEVICE_MISMATCH`) as "wait for the next session"
+and reconnects every 3 s.
+
+### Auto-join: `/ws/ingest/v2/auto`
+
+Firmware built with `SESSION_ID 0` connects here instead of
+`/ws/ingest/v2/{session_id}`. The hello is identical. The server picks the
+session, then everything continues exactly as on the numbered route (the
+`hello_ack` carries the chosen `session_id`):
+
+* a KNEE device (`leg` LEFT/RIGHT) joins the newest ACTIVE session whose
+  `leg` is its leg (one session per leg of a two-leg recording, created by
+  `POST /api/sessions/pair`); failing that, a one-board session (no leg)
+  started within 15 minutes that no device has streamed into yet;
+* a BILATERAL device joins the newest ACTIVE one-board session;
+* only sessions started in the last 3 hours count; a session another device
+  is attached to is skipped, and a device that dropped out rejoins its own.
+
+Disabled in production unless `ALLOW_AUTO_JOIN=true`: with several patients
+on one server a device must not pick a session by itself.
+
+### Two-leg recordings
+
+Two one-leg modules, one per leg, each in its own session (`sessions.leg`,
+cross-linked by `sessions.pair_session_id`). Each leg calibrates, detects
+repetitions and computes its knee angle independently.
+`GET /api/sessions/{id}/pair-comparison` (either session id) returns both
+legs' metrics (live from the running processors, or stored after the end)
+and, per metric: `difference` = left − right, `asymmetry_pct` =
+|left − right| / max(|left|, |right|) × 100 and, where more is better,
+`lsi_pct` = operated leg / other leg × 100 against a 90 % reference.
 
 ## 2. `hello_ack` (server → device)
 

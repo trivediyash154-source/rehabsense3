@@ -121,6 +121,15 @@ class Session(Base, TimestampMixin):
         ForeignKey("focus_sessions.id", ondelete="SET NULL"), index=True
     )
 
+    # Two-leg recording: two one-leg modules (one ESP32 each) record the left
+    # and the right knee at once, each into its own session. `leg` says which
+    # leg this session's module is on; `pair_session_id` is the other leg's
+    # session. Both NULL for a single-module session.
+    leg: Mapped[str | None] = mapped_column(String(8))
+    pair_session_id: Mapped[int | None] = mapped_column(
+        ForeignKey("sessions.id", ondelete="SET NULL"), index=True
+    )
+
     patient: Mapped["PatientProfile"] = relationship(back_populates="sessions")
     metrics: Mapped[list["MetricSnapshot"]] = relationship(
         back_populates="session", cascade="all, delete-orphan", order_by="MetricSnapshot.ts"

@@ -23,6 +23,14 @@ class SessionCreate(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=80)
 
 
+class SessionPairCreate(BaseModel):
+    """Two linked sessions, one per leg, for two one-leg (KNEE) modules."""
+
+    patient_id: int
+    exercise_type: ExerciseType
+    idempotency_key: str | None = Field(default=None, max_length=70)
+
+
 class SessionEnd(BaseModel):
     reported_pain: float | None = Field(default=None, ge=0, le=10)
     notes: str | None = Field(default=None, max_length=4000)
@@ -46,6 +54,15 @@ class SessionPublic(BaseModel):
     recording_mode: str | None = None
     summary: dict | None = None
     confidence: dict | None = None
+    # Two-leg recordings: which leg this session's module is on, and the
+    # session recording the other leg at the same time.
+    leg: str | None = None
+    pair_session_id: int | None = None
+
+
+class SessionPairPublic(BaseModel):
+    left: SessionPublic
+    right: SessionPublic
 
 
 class SessionDetail(SessionPublic):

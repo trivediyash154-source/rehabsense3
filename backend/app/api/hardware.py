@@ -100,16 +100,26 @@ async def simulate_hardware(session_id: int, payload: SimulateHardwareRequest, r
     if sim_runner.is_running(session_id):
         raise Conflict("A simulated stream is already running for this session.")
     host = sim_runner.loopback_host(request)
+    scenario, leg, knee_peak, device_id = payload.scenario, None, None, None
+    if session.leg in ("LEFT", "RIGHT"):
+        # One leg of a two-leg recording: simulate that leg's one-leg module.
+        # The operated leg bends less (75 vs 95 deg) so the comparison has
+        # something to show. SIMULATED DATA.
+        operated = session.patient.operated_leg.value if session.patient else None
+        scenario, leg = "ONE_LEG_KNEE", session.leg
+        knee_peak = 75.0 if leg == operated else 95.0
+        device_id = f"sim-knee-{leg.lower()}"
     try:
         sim_runner.start_hardware(
-            session_id, host=host, scenario=payload.scenario,
+            session_id, host=host, scenario=scenario,
             exercise=session.exercise_type.value, duration_s=payload.duration_s,
             seed=payload.seed, device_key=settings.device_ingest_key,
+            leg=leg, knee_peak=knee_peak, device_id=device_id,
         )
     except RuntimeError as exc:
         raise Conflict(str(exc))
     return {
-        "started": True, "session_id": session_id, "scenario": payload.scenario,
+        "started": True, "session_id": session_id, "scenario": scenario, "leg": leg,
         "duration_s": payload.duration_s, "protocol_version": 2, "source": "SIMULATED",
         "note": "SIMULATED DATA through the real v2 ingestion socket. No device is attached.",
     }

@@ -18,12 +18,29 @@ static const char SERVER_CA_PEM[] =
     "-----BEGIN CERTIFICATE-----\n"
     "...paste the issuing CA certificate here...\n"
     "-----END CERTIFICATE-----\n";
-// Session created in the RehabSense UI ("Hardware" page) before streaming.
-#define SESSION_ID     1
+// Which session to stream into.
+//   0 = auto-join (recommended): the board waits until a session is started
+//       on the Hardware page and joins it by itself (a KNEE board joins the
+//       newest session started for its leg). When that session ends it waits
+//       for the next one. Upload once, never again per session.
+//   N = always stream into session N (old behaviour).
+#define SESSION_ID     0
+
+// ---- which leg this board is on ----
+// Two-leg build: one identical board per leg. This line is the ONLY
+// difference between the two uploads: 0 for the left-leg board, 1 for the
+// right-leg board.
+#ifndef RS_RIGHT_LEG
+#define RS_RIGHT_LEG 0
+#endif
 
 // ---- identity ----
-#define DEVICE_ID        "rehabsense-dual-001"
-#define FIRMWARE_VERSION "dual-0.2.0"
+#if RS_RIGHT_LEG
+#define DEVICE_ID        "rehabsense-knee-right"
+#else
+#define DEVICE_ID        "rehabsense-knee-left"
+#endif
+#define FIRMWARE_VERSION "knee-0.3.0"
 // The per-device key issued by POST /api/devices/register (admin/technician).
 // Only a registered device presenting its own key is recorded as LIVE
 // hardware; without one, sessions are labelled UNVERIFIED.
@@ -51,14 +68,21 @@ static const char SERVER_CA_PEM[] =
 // (a) KNEE -- the one-leg build: both IMUs on the same leg.
 //     0x68 (AD0 -> GND) on the SHANK, 0x69 (AD0 -> 3V3) on the THIGH, one heel
 //     FSR on that leg. The server reports that leg's knee angle.
+//     The leg comes from RS_RIGHT_LEG above; the wiring is the same on both.
 #define LIMB_LAYOUT          "KNEE"
-#define KNEE_LEG             "LEFT"      // the leg you strap it on: "LEFT" or "RIGHT"
 #define IMU_LEFT_PLACEMENT   "SHANK"     // fixed for KNEE: 0x68 = shank
 #define IMU_RIGHT_PLACEMENT  "THIGH"     // fixed for KNEE: 0x69 = thigh
 #define FORCE_COUNT 1
 static const int   FORCE_PINS[]  = {34};
+#if RS_RIGHT_LEG
+#define KNEE_LEG             "RIGHT"
+static const char* FORCE_IDS[]   = {"heel_right"};
+static const char* FORCE_SIDES[] = {"RIGHT"};
+#else
+#define KNEE_LEG             "LEFT"
 static const char* FORCE_IDS[]   = {"heel_left"};
-static const char* FORCE_SIDES[] = {"LEFT"};             // same as KNEE_LEG
+static const char* FORCE_SIDES[] = {"LEFT"};
+#endif
 //
 // (b) BILATERAL -- one IMU per leg: 0x68 on the left shank, 0x69 on the right
 //     shank, one heel FSR per leg. Comment out block (a) and use:

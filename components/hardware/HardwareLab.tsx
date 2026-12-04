@@ -16,6 +16,8 @@ import {
   type HwConnection,
   type HwLiveState,
   type MlStatusBlock,
+  type PairComparison,
+  type PairLeg,
   type Mqi,
   type SessionAnalysis,
   type SessionLabel,
@@ -53,7 +55,60 @@ function fmt(v: number | null | undefined, digits = 1, unit = "") {
 
 /* ------------------------------------------------------------------ */
 
+const PAIR_KEY = "rehabsense-hw-pair";
+const MODE_KEY = "rehabsense-hw-mode";
+type Mode = "one" | "two";
+type Pair = { left: number; right: number };
+
+/**
+ * The hardware page: one board (one leg) or two boards (both legs, compared).
+ * Both modes use the same one-leg module per leg: ESP32 + shank IMU (0x68) +
+ * thigh IMU (0x69) + heel FSR. In two-leg mode each board streams into its
+ * own session, and the server compares the two legs.
+ */
 export function HardwareLab() {
+  const [mode, setMode] = useState<Mode>("one");
+
+  // Reopen in the mode last used (and in two-leg mode while a pair runs).
+  useEffect(() => {
+    let saved: string | null = null;
+    let pairOpen = false;
+    try {
+      saved = localStorage.getItem(MODE_KEY);
+      pairOpen = localStorage.getItem(PAIR_KEY) != null;
+    } catch {
+      /* storage unavailable */
+    }
+    if (saved === "two" || pairOpen) queueMicrotask(() => setMode("two"));
+  }, []);
+
+  const choose = (m: Mode) => {
+    setMode(m);
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  return (
+    <div className="hw">
+      <div className="hw-mode" role="tablist" aria-label="Recording mode">
+        <button type="button" role="tab" aria-selected={mode === "one"}
+                className={mode === "one" ? "is-on" : ""} onClick={() => choose("one")}>
+          One leg <span className="mono">1 ESP32</span>
+        </button>
+        <button type="button" role="tab" aria-selected={mode === "two"}
+                className={mode === "two" ? "is-on" : ""} onClick={() => choose("two")}>
+          Two legs + compare <span className="mono">2 ESP32</span>
+        </button>
+      </div>
+      {mode === "one" ? <OneLegLab /> : <TwoLegLab />}
+    </div>
+  );
+}
+
+function OneLegLab() {
   const { patient, refresh } = useData();
   const { user } = useAuth();
   const isClinician = user?.role === "PHYSIOTHERAPIST" || user?.role === "ADMIN";
@@ -287,8 +342,9 @@ function DeviceInstructions({ sessionId }: { sessionId: number }) {
     <section className="hw-panel">
       <span className="eyebrow">WAITING FOR A DEVICE</span>
       <p>
-        Session <strong>{sessionId}</strong> is open. Set <code>SESSION_ID {sessionId}</code> in the
-        firmware&apos;s <code>config.h</code> (or start the simulator) and the device will stream to:
+        Session <strong>{sessionId}</strong> is open. A board uploaded with <code>SESSION_ID 0</code>
+        (auto-join) joins it by itself within a few seconds: just power it. A board uploaded
+        with <code>SESSION_ID {sessionId}</code> streams to:
       </p>
       <p className="mono hw-url">{url}</p>
       <p className="fine-print">
@@ -1019,5 +1075,513 @@ function ValidationNote() {
         Research prototype. Not a medical device. Nothing on this page is a diagnosis.
       </p>
     </section>
+  );
+}
+
+/* ================================================================== *
+ * TWO LEGS: one one-leg module per leg, each in its own session,
+ * compared by the server (GET /sessions/{id}/pair-comparison).
+ * ================================================================== */
+
+function TwoLegLab() {
+  const { patient, refresh } = useData();
+  const { user } = useAuth();
+  const isClinician = user?.role === "PHYSIOTHERAPIST" || user?.role === "ADMIN";
+
+  const [exercise, setExercise] = useState("SQUAT");
+  const [pair, setPair] = useState<Pair | null>(null);
+  const [ended, setEnded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [cmp, setCmp] = useState<PairComparison | null>(null);
+
+  // Reattach to a two-leg recording still running after navigation or reload.
+  useEffect(() => {
+    let saved: Pair | null = null;
+    try {
+      const raw = localStorage.getItem(PAIR_KEY);
+      saved = raw ? (JSON.parse(raw) as Pair) : null;
+    } catch {
+      saved = null;
+    }
+    if (!saved || !Number.isFinite(saved.left) || !Number.isFinite(saved.right)) return;
+    const p = saved;
+    hardwareApi
+      .pairComparison(p.left)
+      .then((c) => {
+        if (!c.ended) setPair(p);
+        else localStorage.removeItem(PAIR_KEY);
+      })
+      .catch(() => {
+        try {
+          localStorage.removeItem(PAIR_KEY);
+        } catch {
+          /* ignore */
+        }
+      });
+  }, []);
+
+  const left = useHardwareLive(pair && !ended ? pair.left : null);
+  const right = useHardwareLive(pair && !ended ? pair.right : null);
+
+  // The comparison is computed by the server from both legs' own numbers.
+  useEffect(() => {
+    if (!pair) return;
+    let stop = false;
+    const tick = () =>
+      hardwareApi.pairComparison(pair.left)
+        .then((c) => { if (!stop) setCmp(c); })
+        .catch(() => undefined);
+    void tick();
+    if (ended) return () => { stop = true; };
+    const id = setInterval(() => void tick(), 2000);
+    return () => { stop = true; clearInterval(id); };
+  }, [pair, ended]);
+
+  const start = async (simulate: boolean) => {
+    setFailure(null);
+    setBusy(true);
+    setCmp(null);
+    setEnded(false);
+    try {
+      let target = patient;
+      if (!target) {
+        target = await api.createPatient({
+          name: "New patient record",
+          operated_leg: "LEFT",
+          notes: "Created from the hardware lab. Rename this record in Patients.",
+        });
+        await refresh();
+      }
+      const created = await hardwareApi.createPair(target.id, exercise);
+      const p = { left: created.left.id, right: created.right.id };
+      setPair(p);
+      try {
+        localStorage.setItem(PAIR_KEY, JSON.stringify(p));
+      } catch {
+        /* ignore */
+      }
+      if (simulate) {
+        await hardwareApi.simulate(p.left, "ONE_LEG_KNEE", 120);
+        await hardwareApi.simulate(p.right, "ONE_LEG_KNEE", 120);
+      }
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : "Could not start the two-leg recording.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const endBoth = async () => {
+    if (!pair) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      const ids = [pair.left, pair.right];
+      await Promise.all(ids.map((id) => hardwareApi.stopSimulator(id).catch(() => undefined)));
+      const results = await Promise.allSettled(ids.map((id) => api.endSession(id)));
+      const final = await hardwareApi.pairComparison(pair.left);
+      if (!final.ended) {
+        const why = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+        throw why?.reason instanceof Error ? why.reason : new Error("Could not end both legs.");
+      }
+      setEnded(true);
+      setCmp(final);
+      try {
+        localStorage.removeItem(PAIR_KEY);
+      } catch {
+        /* ignore */
+      }
+      await refresh();
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : "Could not end the recording.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const recalibrate = (ids: number[]) =>
+    Promise.all(ids.map((id) => hardwareApi.recalibrate(id))).catch((e) =>
+      setFailure(e instanceof Error ? e.message : "Could not recalibrate."));
+
+  const running = pair != null && !ended;
+  const waiting = running && (left.connection == null || right.connection == null);
+
+  return (
+    <div className="hw">
+      <section className="hw-bar">
+        <div className={`hw-source ${running && left.connection && right.connection ? "is-live" : ""}`}>
+          <Radio size={13} aria-hidden="true" />
+          <span className="mono">
+            {!pair
+              ? "TWO LEGS · NO RECORDING"
+              : ended
+                ? `TWO LEGS · ENDED · LEFT SESSION ${pair.left} · RIGHT SESSION ${pair.right}`
+                : `TWO LEGS · LEFT SESSION ${pair.left} ${legSource(left)} · RIGHT SESSION ${pair.right} ${legSource(right)}`}
+          </span>
+        </div>
+
+        {!running ? (
+          <div className="hw-controls">
+            <label>
+              <span className="mono">EXERCISE</span>
+              <select value={exercise} onChange={(e) => setExercise(e.target.value)}>
+                {EXERCISES.map((x) => (
+                  <option key={x.key} value={x.key}>{x.label}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="button" disabled={busy || !isClinician}
+                    onClick={() => void start(false)}>
+              <Cpu size={14} aria-hidden="true" /> Start two-leg recording (real ESP32s)
+            </button>
+            <button type="button" className="button button-outline" disabled={busy || !isClinician}
+                    onClick={() => void start(true)}>
+              <Play size={14} aria-hidden="true" /> Simulate both legs
+            </button>
+            {ended && (
+              <button type="button" className="button button-outline"
+                      onClick={() => { setPair(null); setEnded(false); setCmp(null); }}>
+                Clear
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="hw-controls">
+            <button type="button" className="button button-outline" disabled={busy}
+                    onClick={() => void endBoth()}>
+              <Square size={14} aria-hidden="true" /> End both legs
+            </button>
+            <button type="button" className="button button-outline" disabled={busy || !isClinician}
+                    onClick={() => void recalibrate([pair.left, pair.right])}>
+              Recalibrate both legs
+            </button>
+          </div>
+        )}
+        {!isClinician && <p className="fine-print">Starting a recording needs a clinician account.</p>}
+        {patient && !running && (
+          <p className="fine-print">
+            Patient: {patient.name} · operated leg {String(patient.operated_leg).toLowerCase()} · the
+            limb symmetry index is operated leg ÷ other leg.
+          </p>
+        )}
+        {failure && <p className="fine-print hw-fail" role="alert">{failure}</p>}
+      </section>
+
+      {!pair && <TwoLegHowTo />}
+
+      {waiting && <PairWaiting pair={pair!} left={left} right={right} />}
+
+      {running && (
+        <div className="hw-grid hw-legs">
+          <LegLivePanel leg="LEFT" sessionId={pair.left} live={left} canEdit={isClinician}
+                        onRecalibrate={() => void recalibrate([pair.left])} />
+          <LegLivePanel leg="RIGHT" sessionId={pair.right} live={right} canEdit={isClinician}
+                        onRecalibrate={() => void recalibrate([pair.right])} />
+        </div>
+      )}
+
+      {pair && <PairComparisonPanel cmp={cmp} ended={ended} />}
+
+      <ValidationNote />
+    </div>
+  );
+}
+
+function legSource(live: HwLiveState): string {
+  const c = live.connection;
+  if (!c) return "WAITING";
+  if (c.provenance === "SIMULATED") return "SIMULATED";
+  if (c.provenance === "PHYSICAL_REGISTERED") return "REAL · REGISTERED";
+  return c.device_connected ? "REAL ESP32" : "DISCONNECTED";
+}
+
+function TwoLegHowTo() {
+  return (
+    <section className="hw-panel">
+      <span className="eyebrow">HOW TWO-LEG RECORDING WORKS</span>
+      <ol className="hw-howto">
+        <li>Each leg wears one identical module: ESP32 + shank sensor (AD0 to GND) + thigh sensor
+          (AD0 to 3V3) + heel FSR on pin 34.</li>
+        <li>The left board is uploaded as the left leg and the right board as the right leg
+          (<code>RS_RIGHT_LEG 0</code> / <code>1</code>), both with <code>SESSION_ID 0</code>.</li>
+        <li>Power both boards and press <strong>Start two-leg recording</strong>. Each board joins
+          its own leg&apos;s session by itself within a few seconds.</li>
+        <li>Wear both, stand still, then bend each knee slowly when the page says so
+          (calibration). Then do the exercise.</li>
+        <li>Press <strong>End both legs</strong>. The left vs right comparison stays on screen.</li>
+      </ol>
+    </section>
+  );
+}
+
+function PairWaiting({ pair, left, right }: { pair: Pair; left: HwLiveState; right: HwLiveState }) {
+  const row = (leg: string, id: number, live: HwLiveState) => (
+    <div key={leg}>
+      <dt>{leg} leg board → session {id}</dt>
+      <dd className={`hw-state ${live.connection ? "ok" : "wait"}`}>
+        {live.connection ? `Joined · ${live.connection.device_id}` : "Waiting for the board…"}
+      </dd>
+    </div>
+  );
+  return (
+    <section className="hw-panel">
+      <span className="eyebrow">WAITING FOR THE BOARDS</span>
+      <dl className="hw-kv">
+        {row("Left", pair.left, left)}
+        {row("Right", pair.right, right)}
+      </dl>
+      <p className="fine-print">
+        Boards uploaded with <code>SESSION_ID 0</code> retry every 3 seconds and join the session for
+        their own leg. If a board never joins: check it is on the same Wi-Fi as this computer and
+        that its serial monitor says <code>leg LEFT</code> or <code>leg RIGHT</code>. A board can also
+        be pointed at its session directly: <span className="mono">{WS_BASE}/ws/ingest/v2/{pair.left}</span> (left),{" "}
+        <span className="mono">…/{pair.right}</span> (right).
+      </p>
+    </section>
+  );
+}
+
+function lastValue(live: HwLiveState, column: string): number | null {
+  const i = live.frameColumns.indexOf(column);
+  if (i < 0) return null;
+  for (let j = live.frames.length - 1; j >= Math.max(0, live.frames.length - 10); j--) {
+    const v = live.frames[j][i];
+    if (v != null) return v;
+  }
+  return null;
+}
+
+function LegLivePanel({ leg, sessionId, live, canEdit, onRecalibrate }: {
+  leg: "LEFT" | "RIGHT"; sessionId: number; live: HwLiveState; canEdit: boolean;
+  onRecalibrate: () => void;
+}) {
+  const conn = live.connection;
+  const cal = live.calibration;
+  const knee = lastValue(live, "knee_deg");
+  const reps = live.reps.filter((r) => r.side === leg && r.kind === "repetition");
+  const cols = live.frameColumns;
+  const forceKeys = cols.filter((c) => c.startsWith("force_"));
+  const name = leg === "LEFT" ? "Left" : "Right";
+  const wrongLayout = conn != null && !cols.includes("knee_deg") && cols.length > 0;
+  const alerts = live.ml?.alerts ?? conn?.alerts ?? [];
+  return (
+    <section className={`hw-panel hw-leg hw-leg-${leg.toLowerCase()}`}>
+      <span className="eyebrow">{leg} LEG · SESSION {sessionId}</span>
+      {!conn ? (
+        <p className="hw-empty">Waiting for the {name.toLowerCase()} leg board to join…</p>
+      ) : (
+        <>
+          <dl className="hw-kv">
+            <div><dt>Board</dt><dd className={`hw-state ${conn.device_connected ? "ok" : "bad"}`}>
+              {conn.device_id} · {conn.device_connected ? "connected" : "disconnected"}
+              {conn.provenance === "SIMULATED" ? " · SIMULATED" : ""}</dd></div>
+            <div><dt>Shank sensor (0x68)</dt><dd className={`hw-state ${stateTone(conn.imus.LEFT?.state)}`}>
+              {conn.imus.LEFT?.state === "CONNECTED" ? "Connected" : conn.imus.LEFT?.state ?? "—"}</dd></div>
+            <div><dt>Thigh sensor (0x69)</dt><dd className={`hw-state ${stateTone(conn.imus.RIGHT?.state)}`}>
+              {conn.imus.RIGHT?.state === "CONNECTED" ? "Connected" : conn.imus.RIGHT?.state ?? "—"}</dd></div>
+            <div><dt>Rate</dt><dd>{fmt(conn.measured_rate_hz, 0, " Hz")}</dd></div>
+          </dl>
+          {wrongLayout && (
+            <p className="hw-state bad">This board is not in the one-leg KNEE layout, so it has no
+              knee angle. Upload it with <code>LIMB_LAYOUT &quot;KNEE&quot;</code>.</p>
+          )}
+        </>
+      )}
+
+      <div className="hw-leg-cal">
+        <p className={`hw-state ${calState(cal).tone}`} role="status">
+          {calState(cal).text}{cal?.complete && cal.status ? ` · ${cal.status}` : ""}
+        </p>
+        {cal && !cal.complete && (
+          <>
+            <p className="hw-instruction">{cal.instruction}</p>
+            <div className="hw-progress" aria-label={`${name} leg calibration progress`}>
+              <i style={{ width: `${Math.round(cal.progress * 100)}%` }} />
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="hw-knee-now">
+        <div>
+          <span className="mono">KNEE ANGLE NOW</span>
+          <strong>{knee == null ? "—" : `${knee.toFixed(0)}°`}</strong>
+        </div>
+        <div>
+          <span className="mono">REPS</span>
+          <strong>{reps.length}</strong>
+        </div>
+        <div>
+          <span className="mono">LAST REP ROM</span>
+          <strong>{reps[0] ? `${reps[0].rom_proxy_deg.toFixed(0)}°` : "—"}</strong>
+        </div>
+      </div>
+
+      <Trace rows={live.frames} columns={cols} keys={["knee_deg"]} labels={[`${name} knee`]} unit="°"
+             title="KNEE FLEXION · LAST 10 s" />
+      {forceKeys.length > 0 && (
+        <Trace rows={live.frames} columns={cols} keys={forceKeys}
+               labels={forceKeys.map((k) => k.replace("force_", ""))} unit="adc_norm" title="HEEL FSR" />
+      )}
+
+      {alerts.length > 0 && (
+        <ul className="hw-leg-alerts">
+          {alerts.map((a, i) => (
+            <li key={i} className="hw-state bad">
+              <TriangleAlert size={12} aria-hidden="true" /> {a.code} · {a.reason.replace(/_/g, " ").toLowerCase()}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <button type="button" className="button button-small button-outline" disabled={!canEdit || !conn}
+              onClick={onRecalibrate}>
+        Recalibrate {name.toLowerCase()} leg
+      </button>
+    </section>
+  );
+}
+
+function numText(v: number | null, unit: string, digits = 1) {
+  if (v == null) return "—";
+  const u = unit === "deg" ? "°" : unit ? ` ${unit}` : "";
+  return `${v.toFixed(digits)}${u}`;
+}
+
+function PairComparisonPanel({ cmp, ended }: { cmp: PairComparison | null; ended: boolean }) {
+  if (!cmp) {
+    return (
+      <section className="hw-panel">
+        <span className="eyebrow">LEFT vs RIGHT</span>
+        <p className="hw-empty">Loading the comparison…</p>
+      </section>
+    );
+  }
+  const L = cmp.legs.LEFT;
+  const R = cmp.legs.RIGHT;
+  const headline = cmp.metrics.find((m) => m.key === "rom_deg_mean");
+  const peak = cmp.metrics.find((m) => m.key === "peak_flexion_deg");
+  const tone = !cmp.both_ready ? "wait"
+    : headline?.status === "BELOW_REFERENCE" || headline?.status === "DIFFERS" ? "bad"
+    : headline?.status === "OK" ? "ok" : "wait";
+  return (
+    <section className="hw-panel hw-compare">
+      <span className="eyebrow">
+        LEFT vs RIGHT · {ended || cmp.ended ? "FINAL (STORED)" : "LIVE, UPDATES EVERY 2 s"}
+        {cmp.operated_leg ? ` · OPERATED LEG ${cmp.operated_leg}` : ""}
+      </span>
+      <p className={`hw-verdict hw-state ${tone}`}>{cmp.verdict}</p>
+
+      <div className="hw-cards">
+        {[headline, peak].filter(Boolean).map((m) => (
+          <div key={m!.key} className="hw-card">
+            <span className="mono">{m!.label.toUpperCase()}</span>
+            <DualBar left={m!.left} right={m!.right} unit={m!.unit} />
+            <p className="fine-print">
+              {m!.asymmetry_pct == null ? "Needs both legs."
+                : `Asymmetry ${m!.asymmetry_pct.toFixed(0)}%`}
+              {m!.lsi_pct != null ? ` · LSI ${m!.lsi_pct.toFixed(0)}%` : ""}
+            </p>
+          </div>
+        ))}
+        <div className="hw-card">
+          <span className="mono">REPETITIONS</span>
+          <p><span className="hw-leg-tag l">L</span> {L.repetitions ?? "—"} ·{" "}
+            <span className="hw-leg-tag r">R</span> {R.repetitions ?? "—"}</p>
+          <p className="fine-print">
+            Duration L {fmt(L.duration_s, 0, " s")} · R {fmt(R.duration_s, 0, " s")}
+          </p>
+        </div>
+      </div>
+
+      <RepBars left={L.rep_rom_deg} right={R.rep_rom_deg} />
+
+      <table className="hw-table hw-cmp-table">
+        <thead>
+          <tr>
+            <th>Metric</th><th>Left</th><th>Right</th><th>Difference (L − R)</th>
+            <th>Asymmetry</th><th>LSI</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cmp.metrics.map((m) => (
+            <tr key={m.key}>
+              <td>{m.label}</td>
+              <td className={m.lower_side === "LEFT" ? "is-lower" : ""}>{numText(m.left, m.unit, m.key === "repetitions" ? 0 : m.key.includes("sparc") ? 2 : 1)}</td>
+              <td className={m.lower_side === "RIGHT" ? "is-lower" : ""}>{numText(m.right, m.unit, m.key === "repetitions" ? 0 : m.key.includes("sparc") ? 2 : 1)}</td>
+              <td>{numText(m.difference, m.unit, m.key.includes("sparc") ? 2 : 1)}</td>
+              <td>{m.asymmetry_pct == null ? "—" : `${m.asymmetry_pct.toFixed(0)}%`}</td>
+              <td>{m.lsi_pct == null ? "—" : `${m.lsi_pct.toFixed(0)}%`}</td>
+              <td className={`hw-state ${m.status === "OK" ? "ok" : m.status === "NO_DATA" ? "off" : "bad"}`}>
+                {m.status === "OK" ? "OK" : m.status === "BELOW_REFERENCE" ? `Below ${cmp.lsi_reference_pct}%`
+                  : m.status === "DIFFERS" ? "Differs > 10%" : "No data"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {[L, R].filter((x) => !x.knee_available && x.reason).map((x: PairLeg) => (
+        <p key={x.leg} className="hw-state wait">{x.leg === "LEFT" ? "Left" : "Right"} leg: {x.reason}</p>
+      ))}
+      <p className="fine-print">
+        Asymmetry = |L − R| ÷ the larger × 100. LSI (limb symmetry index) = operated leg ÷ other
+        leg × 100, for numbers where more is better. {cmp.note}
+      </p>
+    </section>
+  );
+}
+
+function DualBar({ left, right, unit }: { left: number | null; right: number | null; unit: string }) {
+  const top = Math.max(Math.abs(left ?? 0), Math.abs(right ?? 0), 1e-6);
+  const bar = (v: number | null, cls: string, tag: string) => (
+    <div className="hw-dualbar-row">
+      <span className={`hw-leg-tag ${cls}`}>{tag}</span>
+      <div className="hw-dualbar-track">
+        <i className={cls} style={{ width: v == null ? 0 : `${(Math.abs(v) / top) * 100}%` }} />
+      </div>
+      <span className="hw-dualbar-val">{numText(v, unit, 0)}</span>
+    </div>
+  );
+  return (
+    <div className="hw-dualbar">
+      {bar(left, "l", "L")}
+      {bar(right, "r", "R")}
+    </div>
+  );
+}
+
+function RepBars({ left, right }: { left: number[]; right: number[] }) {
+  const n = Math.max(left.length, right.length);
+  if (n === 0) {
+    return <p className="hw-empty">Per-repetition knee range of motion appears here after the first reps.</p>;
+  }
+  const top = Math.max(...left, ...right, 1);
+  const W = 600;
+  const H = 120;
+  const slot = W / n;
+  const bw = Math.max(1, Math.min(14, slot / 2 - 1));
+  return (
+    <figure className="hw-trace hw-repbars">
+      <figcaption className="mono">
+        KNEE RANGE OF MOTION PER REP <span><span className="hw-leg-tag l">L</span> left ·{" "}
+          <span className="hw-leg-tag r">R</span> right · max {top.toFixed(0)}°</span>
+      </figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
+           aria-label={`Knee range of motion per repetition: left ${left.length} reps, right ${right.length} reps`}>
+        {Array.from({ length: n }, (_, i) => {
+          const x = i * slot + slot / 2;
+          const hl = left[i] != null ? (left[i] / top) * (H - 6) : 0;
+          const hr = right[i] != null ? (right[i] / top) * (H - 6) : 0;
+          return (
+            <g key={i}>
+              {left[i] != null && <rect x={x - bw - 0.5} y={H - hl} width={bw} height={hl} className="l" />}
+              {right[i] != null && <rect x={x + 0.5} y={H - hr} width={bw} height={hr} className="r" />}
+            </g>
+          );
+        })}
+      </svg>
+    </figure>
   );
 }

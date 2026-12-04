@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, apiFetch, isPermanentFailure, liveSocketUrl } from "./client";
+import { api, apiFetch, isPermanentFailure, liveSocketUrl, type ApiSession } from "./client";
 
 /**
  * Hardware v2: one ESP32 with a LEFT and a RIGHT MPU6050 plus force channels.
@@ -252,7 +252,66 @@ export type ValidationReport = {
   checks: { key: string; status: "PASS" | "WARN" | "FAIL" | "SKIPPED"; message: string }[];
 };
 
+/* ---------------- two-leg recordings (one KNEE module per leg) ---------------- */
+
+export type PairMetricRow = {
+  key: string;
+  label: string;
+  unit: string;
+  left: number | null;
+  right: number | null;
+  difference: number | null;
+  asymmetry_pct: number | null;
+  lsi_pct: number | null;
+  lower_side: "LEFT" | "RIGHT" | null;
+  status: "OK" | "BELOW_REFERENCE" | "DIFFERS" | "NO_DATA";
+};
+
+export type PairLeg = {
+  leg: "LEFT" | "RIGHT";
+  session_id: number;
+  status: string;
+  source: "LIVE" | "STORED" | "NONE";
+  device_id: string | null;
+  connected: boolean;
+  calibration_phase: string | null;
+  knee_available: boolean;
+  reason: string | null;
+  duration_s: number | null;
+  rep_rom_deg: number[];
+  repetitions: number | null;
+  rom_deg_mean: number | null;
+  rom_deg_max: number | null;
+  peak_flexion_deg: number | null;
+  peak_velocity_dps_mean: number | null;
+  duration_s_mean: number | null;
+  smoothness_sparc_mean: number | null;
+};
+
+export type PairComparison = {
+  operated_leg: "LEFT" | "RIGHT" | null;
+  lsi_reference_pct: number;
+  both_ready: boolean;
+  verdict: string;
+  metrics: PairMetricRow[];
+  formulas: Record<string, string>;
+  note: string;
+  left_session_id: number;
+  right_session_id: number;
+  live: boolean;
+  ended: boolean;
+  legs: { LEFT: PairLeg; RIGHT: PairLeg };
+  computed_at: string;
+};
+
 export const hardwareApi = {
+  createPair: (patientId: number, exercise: string) =>
+    apiFetch<{ left: ApiSession; right: ApiSession }>("/sessions/pair", {
+      method: "POST",
+      body: JSON.stringify({ patient_id: patientId, exercise_type: exercise }),
+    }),
+  pairComparison: (sessionId: number) =>
+    apiFetch<PairComparison>(`/sessions/${sessionId}/pair-comparison`),
   startResearch: (input: { patient_id: number; exercise_type: string; subject_code: string;
                            task?: string; conditions?: string }) =>
     apiFetch<{ session_id: number; ingest_path: string; note: string }>("/research/recordings", {

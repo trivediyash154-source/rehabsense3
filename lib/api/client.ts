@@ -186,6 +186,10 @@ export type ApiSession = {
   summary: ApiSessionSummary | null;
   confidence: ApiConfidence | null;
   analytics_version?: string | null;
+  /** Two-leg recordings: the leg this session's module is on. */
+  leg?: "LEFT" | "RIGHT" | null;
+  /** Two-leg recordings: the session recording the other leg. */
+  pair_session_id?: number | null;
 };
 
 export type SessionBrief = {

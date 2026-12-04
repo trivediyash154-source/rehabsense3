@@ -50,6 +50,8 @@
 #ifndef KNEE_LEG
 #define KNEE_LEG ""
 #endif
+// SESSION_ID 0 = auto-join (/ws/ingest/v2/auto): no reflash per session.
+#define RS_AUTO_JOIN (SESSION_ID == 0)
 
 static_assert(1000 % SAMPLE_RATE_HZ == 0, "SAMPLE_RATE_HZ must divide 1000 (e.g. 50, 100, 200)");
 static_assert(FORCE_COUNT >= 0 && FORCE_COUNT <= RS_MAX_FORCE, "FORCE_COUNT out of range");
@@ -297,9 +299,19 @@ static void onWs(WStype_t type, uint8_t* payload, size_t len) {
         Serial.printf("calibration: %.*s\n", (int)len, msg);
       } else if (strstr(msg, "\"error\"")) {
         Serial.printf("server error: %.*s\n", (int)len, msg);
-        if (strstr(msg, "SESSION_ENDED") || strstr(msg, "SESSION_NOT_ACTIVE") ||
-            strstr(msg, "SESSION_NOT_FOUND") || strstr(msg, "DEVICE_UNAUTHORIZED") ||
-            strstr(msg, "INVALID_HANDSHAKE") || strstr(msg, "DEVICE_MISMATCH") ||
+        bool session_gone = strstr(msg, "SESSION_ENDED") || strstr(msg, "SESSION_NOT_ACTIVE") ||
+                            strstr(msg, "SESSION_NOT_FOUND") || strstr(msg, "NO_WAITING_SESSION") ||
+                            strstr(msg, "DEVICE_ALREADY_ATTACHED") || strstr(msg, "DEVICE_MISMATCH");
+        if (RS_AUTO_JOIN && session_gone) {
+          // Auto-join: this session is over (or none is waiting yet). Drop
+          // the socket; the library reconnects and the server hands this
+          // board the next session started for its leg.
+          g_acked = false;
+          g_streaming = false;
+          ws.disconnect();
+          Serial.println("waiting for a session for this leg (start one on the Hardware page)");
+        } else if (session_gone || strstr(msg, "DEVICE_UNAUTHORIZED") ||
+            strstr(msg, "INVALID_HANDSHAKE") || strstr(msg, "AUTO_JOIN_DISABLED") ||
             strstr(msg, "DEVICE_REVOKED") || strstr(msg, "DEVICE_KEY_EXPIRED") ||
             strstr(msg, "DEVICE_NOT_REGISTERED")) {
           g_halted = true;
@@ -358,7 +370,14 @@ void setup() {
   WiFi.setSleep(false);   // modem sleep adds 100+ ms latency bursts
 
   char path[64];
-  snprintf(path, sizeof(path), "/ws/ingest/v2/%d", SESSION_ID);
+  if (RS_AUTO_JOIN) {
+    // SESSION_ID 0: join whichever session is waiting for this leg.
+    snprintf(path, sizeof(path), "/ws/ingest/v2/auto");
+  } else {
+    snprintf(path, sizeof(path), "/ws/ingest/v2/%d", SESSION_ID);
+  }
+  Serial.printf("server %s:%d%s  device %s  leg %s\n", SERVER_HOST, SERVER_PORT, path,
+                DEVICE_ID, KNEE_LEG);
 #if SERVER_USE_TLS
   // Certificate-verified TLS: the device key is never sent in cleartext.
   ws.beginSslWithCA(SERVER_HOST, SERVER_PORT, path, SERVER_CA_PEM);
@@ -366,7 +385,7 @@ void setup() {
   ws.begin(SERVER_HOST, SERVER_PORT, path);   // plain ws: bench/LAN only
 #endif
   ws.onEvent(onWs);
-  ws.setReconnectInterval(2000);
+  ws.setReconnectInterval(RS_AUTO_JOIN ? 3000 : 2000);
   ws.enableHeartbeat(15000, 3000, 2);
 
   // Same core as loop() but higher priority: the sampler preempts network

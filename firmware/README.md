@@ -39,14 +39,32 @@ Both IMUs on the same leg; `config.example.h` ships with this layout.
 
 3V3, GND, SDA and SCL are shared, so join them on a small breadboard (or
 solder Y-joints). The I2C scanner must show **0x68 and 0x69**. In `config.h`
-keep `LIMB_LAYOUT "KNEE"` and set `KNEE_LEG` to the leg you wear it on (and
-`FORCE_SIDES` to the same leg).
+keep `LIMB_LAYOUT "KNEE"`; `RS_RIGHT_LEG` picks the leg (0 = left, 1 = right).
+
+### Two-leg build: two identical one-leg modules
+
+One module per leg, wired **exactly the same** (table above). The only
+difference is one line at upload time:
+
+| Board | `config.h` | Device id | Joins |
+|---|---|---|---|
+| left leg | `#define RS_RIGHT_LEG 0` | `rehabsense-knee-left` | the LEFT session of a two-leg recording |
+| right leg | `#define RS_RIGHT_LEG 1` | `rehabsense-knee-right` | the RIGHT session |
+
+Both boards use `SESSION_ID 0` (auto-join). In the UI choose **Hardware → Two
+legs + compare → Start two-leg recording**: the server opens one session per
+leg (`POST /api/sessions/pair`) and each board joins its own leg's session
+within about 3 seconds (`/ws/ingest/v2/auto`). Each leg calibrates and counts
+repetitions on its own; the page compares the two legs live and after **End
+both legs** (`GET /api/sessions/{id}/pair-comparison`: per-metric difference,
+asymmetry and limb symmetry index).
 
 ## Build
 
 1. Arduino IDE → Boards Manager → install **esp32 by Espressif**.
 2. Library Manager → install **WebSockets** by Markus Sattler.
-3. `cp config.example.h config.h` and fill in Wi-Fi, server LAN IP, `SESSION_ID`.
+3. `cp config.example.h config.h` and fill in Wi-Fi and the server LAN IP. Leave
+   `SESSION_ID 0` (auto-join) and set `RS_RIGHT_LEG` for the leg.
 4. Run an I2C scanner first; you must see **0x68 and 0x69**.
 5. Flash, open the serial monitor at 115200 baud.
 
@@ -56,7 +74,7 @@ An admin or technician registers the board so its data counts as hardware:
 
 ```bash
 curl -X POST http://<server>:8000/api/devices/register -H "Authorization: Bearer <token>" \
-     -H "Content-Type: application/json" -d '{"device_id": "rehabsense-dual-001"}'
+     -H "Content-Type: application/json" -d '{"device_id": "rehabsense-knee-left"}'
 ```
 
 Put the returned `device_key` in `config.h` (`DEVICE_KEY`). Without it the
@@ -77,15 +95,20 @@ in cleartext. Both variants compile cleanly (esp32 core 3.3.12, WebSockets
 
 ## Use
 
-1. In the RehabSense UI: **Hardware → Wait for real ESP32** (tick *Research
-   recording* for data collection). Note the session id.
-2. Put it in `config.h` (`SESSION_ID`), flash, power on.
+1. In the RehabSense UI: **Hardware → One leg → Wait for real ESP32** (tick
+   *Research recording* for data collection), or **Two legs + compare → Start
+   two-leg recording** for both legs.
+2. Power the board(s). With `SESSION_ID 0` a board joins the newest session
+   waiting for its leg by itself (sessions started in the last 3 hours; a
+   one-board session only within 15 minutes of starting and before any device
+   streamed into it). With a fixed `SESSION_ID N` it always streams into N.
 3. Follow the LED, which mirrors the server's calibration phase:
    double flash = sensor health check, solid = stand still in the neutral
    position, fast blink = a few slow repetitions, off = calibrated and
    streaming, very fast blink = calibration failed (press Recalibrate).
-4. End the session in the UI; the device receives `SESSION_ENDED` and halts
-   until reset.
+4. End the session in the UI; the device receives `SESSION_ENDED`. With
+   `SESSION_ID 0` it goes back to waiting for the next session (no reset, no
+   reflash); with a fixed id it halts until reset.
 
 The server measures the real sampling rate, loss, drift and per-IMU health and
 shows them on the Hardware page. Any mismatch is reported, never hidden.

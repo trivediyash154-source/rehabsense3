@@ -105,14 +105,16 @@ async def run(args) -> None:
     rng = random.Random(args.seed)
 
     knee = cfg.get("layout", args.layout) == "KNEE"
-    force_sides = [] if cfg.get("no_force") else (["LEFT"] if knee else ["LEFT", "RIGHT"])
-    uri = f"ws://{args.host}/ws/ingest/v2/{args.session_id}"
+    force_sides = [] if cfg.get("no_force") else ([args.leg] if knee else ["LEFT", "RIGHT"])
+    # --session-id 0: auto-join, like firmware built with SESSION_ID 0.
+    path = "auto" if not args.session_id else str(args.session_id)
+    uri = f"ws://{args.host}/ws/ingest/v2/{path}"
     async with websockets.connect(uri, max_size=2**20) as ws:
         await ws.send(json.dumps(build_hello(
             device_id=args.device_id, rate_hz=rate_declared, placement=args.placement,
             right=not cfg.get("right_missing"), force=not cfg.get("no_force"),
             scenario=args.scenario, device_key=args.device_key,
-            layout="KNEE" if knee else "BILATERAL", leg="LEFT")))
+            layout="KNEE" if knee else "BILATERAL", leg=args.leg)))
         ack = json.loads(await ws.recv())
         # The server may later push calibration_phase frames; this simulator
         # is time-driven and does not need to read them.
@@ -132,6 +134,8 @@ async def run(args) -> None:
             still_s=ack.get("calibration_health_seconds", 1.0) + ack["calibration_still_seconds"] + 1.0,
             calib_move_s=ack["calibration_movement_seconds"],
         )
+        if knee:
+            model.knee_peak_deg = args.knee_peak
 
         drift = 1.0 + cfg.get("drift_ppm", 0.0) * 1e-6
         dropout = cfg.get("dropout")
@@ -181,7 +185,8 @@ async def run(args) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="RehabSense dual-IMU simulator (SIMULATED DATA)")
-    parser.add_argument("--session-id", type=int, required=True)
+    parser.add_argument("--session-id", type=int, required=True,
+                        help="0 = auto-join the newest session waiting for this device.")
     parser.add_argument("--host", default="localhost:8000")
     parser.add_argument("--exercise", default="SQUAT",
                         choices=["WALK", "SQUAT", "SIT_TO_STAND", "STEP_UP",
@@ -191,6 +196,10 @@ def main() -> None:
     parser.add_argument("--layout", default="BILATERAL", choices=["BILATERAL", "KNEE"],
                         help="KNEE: both IMUs on one leg (shank 0x68, thigh 0x69). "
                              "Scenario ONE_LEG_KNEE implies it.")
+    parser.add_argument("--leg", default="LEFT", choices=["LEFT", "RIGHT"],
+                        help="KNEE layout: the leg the module is on.")
+    parser.add_argument("--knee-peak", type=float, default=90.0,
+                        help="KNEE layout: simulated peak knee flexion (deg).")
     parser.add_argument("--rate", type=float, default=100.0)
     parser.add_argument("--duration", type=float, default=60.0)
     parser.add_argument("--seed", type=int, default=7)

@@ -137,6 +137,11 @@ class Settings(BaseSettings):
     # false. Leave on for development; turn off where only real hardware
     # should ever be accepted.
     allow_simulated_devices: bool = True
+    # /ws/ingest/v2/auto: a device that does not know its session id joins
+    # the newest ACTIVE session waiting for it (for KNEE modules: the newest
+    # one started for its leg). Handy on a lab bench; off in production
+    # unless set, because it could join another patient's session.
+    allow_auto_join: bool = True
     # Optional fleet secret for devices that have no key of their own
     # (simulators, unregistered dev boards).
     device_ingest_key: str | None = None
@@ -368,4 +373,6 @@ def get_settings() -> Settings:
         # Simulated devices only when explicitly enabled (e.g. a demo).
         if "ALLOW_SIMULATED_DEVICES" not in os.environ:
             s.allow_simulated_devices = False
+        if "ALLOW_AUTO_JOIN" not in os.environ:
+            s.allow_auto_join = False
     return s

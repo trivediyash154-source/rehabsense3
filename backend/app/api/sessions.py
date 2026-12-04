@@ -42,9 +42,13 @@ from app.schemas.session import (
     SessionCreate,
     SessionDetail,
     SessionEnd,
+    SessionPairCreate,
+    SessionPairPublic,
     SessionPublic,
 )
-from app.services import authz, report_service, sensing_service, session_service, sim_runner
+from app.services import (
+    authz, pair_service, report_service, sensing_service, session_service, sim_runner,
+)
 from app.services.hw_registry import hw_registry
 from app.services.live_registry import registry
 
@@ -89,6 +93,37 @@ def create_session(payload: SessionCreate, user: CurrentUser, db: DbDep):
     db.commit()
     db.refresh(session)
     return SessionPublic.model_validate(session)
+
+
+@router.post("/pair", response_model=SessionPairPublic, status_code=status.HTTP_201_CREATED)
+def create_session_pair(payload: SessionPairCreate, user: CurrentUser, db: DbDep):
+    """Two-leg recording: one session per leg, linked to each other.
+
+    Each leg's one-leg module (ESP32 + shank and thigh IMU) streams into its
+    own session; GET /sessions/{id}/pair-comparison compares the two.
+    """
+    patient = authz.get_patient_or_403(db, user, payload.patient_id)
+    if not authz.can_edit_patient(db, user, patient):
+        raise Forbidden("Only an assigned clinician may start a session.")
+    left, right = pair_service.create_pair(
+        db, patient=patient, exercise_type=payload.exercise_type,
+        actor=user, idempotency_key=payload.idempotency_key,
+    )
+    db.commit()
+    db.refresh(left)
+    db.refresh(right)
+    return SessionPairPublic(left=SessionPublic.model_validate(left),
+                             right=SessionPublic.model_validate(right))
+
+
+@router.get("/{session_id}/pair-comparison")
+async def session_pair_comparison(session_id: int, user: CurrentUser, db: DbDep):
+    """Left vs right knee comparison for a two-leg recording (live or ended)."""
+    session = _authorised_session(db, user, session_id)
+    result = await pair_service.pair_comparison(db, session)
+    if result is None:
+        raise Conflict("This session is not part of a two-leg recording.")
+    return result
 
 
 @router.get("", response_model=Page[SessionPublic])

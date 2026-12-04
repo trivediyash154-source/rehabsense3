@@ -256,23 +256,80 @@ async def _refuse(websocket: WebSocket, code: str, message: str) -> None:
     await websocket.close(code=1008)
 
 
+async def _read_hello_v2(websocket: WebSocket):
+    """The device's first frame, validated; None after refusing it."""
+    from app.hardware.protocol_v2 import HelloV2
+
+    try:
+        raw = await asyncio.wait_for(websocket.receive_json(), timeout=10.0)
+        return HelloV2.model_validate(raw)
+    except (asyncio.TimeoutError, ValidationError, ValueError) as exc:
+        await _refuse(websocket, "INVALID_HANDSHAKE", f"Expected a valid v2 hello frame: {exc}"[:300])
+        return None
+    except WebSocketDisconnect:
+        return None
+
+
+# Declared before /ws/ingest/v2/{session_id} so "auto" is not read as an id.
+@router.websocket("/ws/ingest/v2/auto")
+async def ingest_v2_auto(websocket: WebSocket):
+    """Auto-join: the device does not know its session id.
+
+    It sends its hello as usual; the server picks the newest ACTIVE session
+    waiting for it (KNEE modules: the newest session started for their leg,
+    see pair_service.find_waiting_session) and continues exactly as
+    /ws/ingest/v2/{session_id}. Nothing waiting: NO_WAITING_SESSION, and the
+    firmware retries a few seconds later.
+    """
+    from app.hardware.protocol_v2 import LimbLayout
+    from app.services import pair_service
+
+    settings = get_settings()
+    await websocket.accept()
+    if not settings.allow_auto_join:
+        await _refuse(websocket, "AUTO_JOIN_DISABLED",
+                      "This server needs the session id in the URL (/ws/ingest/v2/{session_id}).")
+        return
+    hello = await _read_hello_v2(websocket)
+    if hello is None:
+        return
+    leg = hello.leg.value if (hello.limb_layout is LimbLayout.KNEE and hello.leg) else None
+
+    def _find():
+        db = SessionLocal()
+        try:
+            return pair_service.find_waiting_session(db, leg, hello.device_id)
+        finally:
+            db.close()
+
+    session_id = await asyncio.to_thread(_find)
+    if session_id is None:
+        where = f"the {leg.lower()} leg" if leg else "this device"
+        await _refuse(websocket, "NO_WAITING_SESSION",
+                      f"No active session is waiting for {where}. Start one on the Hardware page.")
+        return
+    log_event(logger, "hw_auto_join", session_id=session_id, device_id=hello.device_id, leg=leg)
+    await _ingest_v2_session(websocket, session_id, hello)
+
+
 @router.websocket("/ws/ingest/v2/{session_id}")
 async def ingest_v2(websocket: WebSocket, session_id: int):
     """Dual-IMU device ingestion. See docs/SENSOR_PROTOCOL_V2.md."""
-    import hmac
+    await websocket.accept()
+    await _ingest_v2_session(websocket, session_id, None)
 
-    from app.core.config import get_settings
+
+async def _ingest_v2_session(websocket: WebSocket, session_id: int, hello) -> None:
+    """Everything after accept(). `hello` is None when it is still to be read."""
     from app.hardware.protocol_v2 import (
         DataPacketV2,
         DeviceStatusV2,
         HelloAckV2,
-        HelloV2,
     )
     from app.services import sensing_service
     from app.services.hw_registry import hw_registry
 
     settings = get_settings()
-    await websocket.accept()
 
     info = _load_session(session_id)
     if info is None:
@@ -288,14 +345,10 @@ async def ingest_v2(websocket: WebSocket, session_id: int):
                       "This session is already receiving a protocol v1 stream.")
         return
 
-    try:
-        raw = await asyncio.wait_for(websocket.receive_json(), timeout=10.0)
-        hello = HelloV2.model_validate(raw)
-    except (asyncio.TimeoutError, ValidationError, ValueError) as exc:
-        await _refuse(websocket, "INVALID_HANDSHAKE", f"Expected a valid v2 hello frame: {exc}"[:300])
-        return
-    except WebSocketDisconnect:
-        return
+    if hello is None:
+        hello = await _read_hello_v2(websocket)
+        if hello is None:
+            return
 
     if hello.simulated and not settings.allow_simulated_devices:
         await _refuse(websocket, "SIMULATION_DISABLED",

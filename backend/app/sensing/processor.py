@@ -146,6 +146,9 @@ class DualSessionProcessor:
         self.t0: float | None = None
         self.clock = 0.0
         self.reps: dict[str, list[Rep]] = {"LEFT": [], "RIGHT": []}
+        # KNEE layout: highest knee flexion seen since the last calibration
+        # (the analysis buffer only keeps the last 30 s).
+        self.knee_peak_session: float | None = None
         self._last_rep_scan = -1.0
         self._last_frame_emit = -1.0
         self._last_health_emit = -1.0
@@ -212,6 +215,7 @@ class DualSessionProcessor:
         self.calibration_sequence += 1
         self.calibration_stale_reason = None
         self._cal_bucket = -1
+        self.knee_peak_session = None
         self.tilt = {side: TiltEstimator(self.rate) for side in ("LEFT", "RIGHT")}
         self._buf_t.clear()
         self._buf_x.clear()
@@ -399,6 +403,12 @@ class DualSessionProcessor:
         cal = self.calibrator.apply(data)
         tilt_l, tilt_r = self._update_tilt(t, cal)
         knee = self._knee_angle(tilt_l, tilt_r)
+        if self.layout.knee:
+            finite = knee[np.isfinite(knee)]
+            if len(finite):
+                top = float(np.max(finite))
+                if self.knee_peak_session is None or top > self.knee_peak_session:
+                    self.knee_peak_session = top
         rows = np.column_stack([cal, tilt_l, tilt_r, knee])
         for ti, row in zip(t, rows):
             self._buf_t.append(float(ti))
@@ -888,6 +898,13 @@ class DualSessionProcessor:
             if len(k):
                 out["peak_flexion_deg_max"] = round(float(np.max(k)), 1)
                 out["note_peak"] = "peak over the last 30 s of the session"
+        if self.knee_peak_session is not None:
+            out["peak_flexion_deg_session"] = round(self.knee_peak_session, 1)
+        if reps:
+            out["duration_s_mean"] = round(float(np.mean([r.duration_s for r in reps])), 2)
+            out["peak_velocity_dps_mean"] = round(float(np.mean([r.peak_velocity_dps for r in reps])), 1)
+            sparc = [r.smoothness_sparc for r in reps if r.smoothness_sparc is not None]
+            out["smoothness_sparc_mean"] = round(float(np.mean(sparc)), 3) if sparc else None
         return out
 
     def _knee_no_bilateral(self) -> dict:

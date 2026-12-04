@@ -128,6 +128,9 @@ def start_hardware(
     duration_s: int = DEFAULT_DURATION_S,
     seed: int | None = None,
     device_key: str | None = None,
+    leg: str | None = None,
+    knee_peak: float | None = None,
+    device_id: str | None = None,
 ) -> Run:
     """Start the dual-IMU (protocol v2) simulator for one session."""
     duration = max(5, min(int(duration_s), MAX_DURATION_S))
@@ -149,6 +152,12 @@ def start_hardware(
             argv += ["--seed", str(seed)]
         if device_key:
             argv += ["--device-key", device_key]
+        if leg:
+            argv += ["--leg", leg]
+        if knee_peak is not None:
+            argv += ["--knee-peak", str(knee_peak)]
+        if device_id:
+            argv += ["--device-id", device_id]
         process = subprocess.Popen(
             argv, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True,
         )
