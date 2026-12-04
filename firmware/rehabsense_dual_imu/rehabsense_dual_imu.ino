@@ -364,9 +364,28 @@ void setup() {
 
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.print("wifi");
-  while (WiFi.status() != WL_CONNECTED) { delay(300); Serial.print("."); }
-  Serial.printf(" ok %s\n", WiFi.localIP().toString().c_str());
+  Serial.printf("wifi %s", WIFI_SSID);
+  // Phone hotspots get switched between open and password-protected. A
+  // password sent to an open network (or none to a protected one) never
+  // connects, so after 12 s without a connection try the other way, and
+  // keep alternating.
+  bool with_password = true;
+  uint32_t attempt_ms = millis();
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(300);
+    Serial.print(".");
+    if (strlen(WIFI_PASSWORD) > 0 && millis() - attempt_ms > 12000) {
+      with_password = !with_password;
+      WiFi.disconnect();
+      delay(200);
+      if (with_password) WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+      else WiFi.begin(WIFI_SSID);
+      Serial.printf("\nwifi: trying %s", with_password ? "with the password" : "as an open network");
+      attempt_ms = millis();
+    }
+  }
+  Serial.printf(" ok %s (%s)\n", WiFi.localIP().toString().c_str(),
+                with_password && strlen(WIFI_PASSWORD) > 0 ? "with password" : "open network");
   WiFi.setSleep(false);   // modem sleep adds 100+ ms latency bursts
 
   char path[64];
