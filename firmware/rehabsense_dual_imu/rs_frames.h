@@ -53,6 +53,9 @@ typedef struct {
   const char* const* force_sides;   // "LEFT" / "RIGHT" / "null"
   const char* force_location;
   const char* device_key;           // "" -> omitted
+  const char* placement_right;      // RIGHT-slot placement; NULL/"" -> same as `placement`
+  const char* limb_layout;          // "KNEE" -> both IMUs on one leg; NULL/"" -> omitted (BILATERAL)
+  const char* leg;                  // KNEE layout: "LEFT" / "RIGHT"
 } RsHelloInfo;
 
 typedef struct {
@@ -98,11 +101,13 @@ static size_t rs_format_hello(char* out, size_t cap, const RsHelloInfo* h) {
   int first = 1;
   for (int i = 0; i < 2; i++) {
     if (!h->imu_present[i]) continue;
+    const char* placement = (i == 1 && h->placement_right && h->placement_right[0])
+                                ? h->placement_right : h->placement;
     n = rs_put(out, cap, n,
                "%s{\"side\":\"%s\",\"placement\":\"%s\",\"model\":\"MPU6050\","
                "\"i2c_address\":\"0x%02X\",\"accel_range_g\":%d,\"gyro_range_dps\":%d,"
                "\"config_readback_ok\":%s",
-               first ? "" : ",", SIDES[i], h->placement, h->imu_addr[i], h->accel_range_g,
+               first ? "" : ",", SIDES[i], placement, h->imu_addr[i], h->accel_range_g,
                h->gyro_range_dps, h->imu_config_ok[i] ? "true" : "false");
     if (h->imu_who_am_i[i] >= 0) n = rs_put(out, cap, n, ",\"who_am_i\":\"0x%02X\"", h->imu_who_am_i[i]);
     n = rs_put(out, cap, n, "}");
@@ -118,6 +123,10 @@ static size_t rs_format_hello(char* out, size_t cap, const RsHelloInfo* h) {
                has_side ? h->force_sides[i] : "null", has_side ? "\"" : "", h->force_location);
   }
   n = rs_put(out, cap, n, "]");
+  if (h->limb_layout && h->limb_layout[0]) {
+    n = rs_put(out, cap, n, ",\"limb_layout\":\"%s\"", h->limb_layout);
+    if (h->leg && h->leg[0]) n = rs_put(out, cap, n, ",\"leg\":\"%s\"", h->leg);
+  }
   if (h->device_key && h->device_key[0]) {
     n = rs_put(out, cap, n, ",\"device_key\":\"%s\"", h->device_key);
   }

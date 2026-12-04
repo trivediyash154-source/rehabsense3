@@ -1,8 +1,13 @@
 // RehabSense dual-IMU firmware -- protocol v2 (docs/SENSOR_PROTOCOL_V2.md).
 //
-//   1 x ESP32  -- I2C -- MPU6050 LEFT  (0x68, AD0 -> GND)
-//                    \-- MPU6050 RIGHT (0x69, AD0 -> 3V3)
+//   1 x ESP32  -- I2C -- MPU6050 slot LEFT  (0x68, AD0 -> GND)
+//                    \-- MPU6050 slot RIGHT (0x69, AD0 -> 3V3)
 //              -- ADC1 -- force channel(s), e.g. FSR402 voltage dividers
+//
+//   LIMB_LAYOUT (config.h) says how the two slots are worn:
+//     BILATERAL  0x68 on the left shank, 0x69 on the right shank (both legs)
+//     KNEE       both on one leg (KNEE_LEG): 0x68 on the shank, 0x69 on the
+//                thigh; the server reports that leg's knee angle
 //
 // STATUS: compiles for ESP32 (arduino-esp32 core 3.3.12, FQBN esp32:esp32:esp32,
 // WebSockets 2.7.2, --warnings all: no warnings). Frame formatting
@@ -30,6 +35,21 @@
 #include "esp_timer.h"
 #include "config.h"
 #include "rs_frames.h"
+
+// Defaults for config.h files written before the KNEE layout existed: they
+// declare one IMU_PLACEMENT for both slots and the BILATERAL layout.
+#ifndef IMU_LEFT_PLACEMENT
+#define IMU_LEFT_PLACEMENT IMU_PLACEMENT
+#endif
+#ifndef IMU_RIGHT_PLACEMENT
+#define IMU_RIGHT_PLACEMENT IMU_PLACEMENT
+#endif
+#ifndef LIMB_LAYOUT
+#define LIMB_LAYOUT ""
+#endif
+#ifndef KNEE_LEG
+#define KNEE_LEG ""
+#endif
 
 static_assert(1000 % SAMPLE_RATE_HZ == 0, "SAMPLE_RATE_HZ must divide 1000 (e.g. 50, 100, 200)");
 static_assert(FORCE_COUNT >= 0 && FORCE_COUNT <= RS_MAX_FORCE, "FORCE_COUNT out of range");
@@ -182,7 +202,7 @@ static RsHelloInfo helloInfo() {
   h.sample_rate_hz = SAMPLE_RATE_HZ;
   h.imu_present[0] = g_imu_present[0];
   h.imu_present[1] = g_imu_present[1];
-  h.placement = IMU_PLACEMENT;
+  h.placement = IMU_LEFT_PLACEMENT;
   h.imu_addr[0] = IMU_LEFT_ADDR;
   h.imu_addr[1] = IMU_RIGHT_ADDR;
   h.imu_who_am_i[0] = g_imu_who[0];
@@ -197,6 +217,9 @@ static RsHelloInfo helloInfo() {
   h.force_sides = FORCE_SIDES;
   h.force_location = FORCE_LOCATION;
   h.device_key = DEVICE_KEY;
+  h.placement_right = IMU_RIGHT_PLACEMENT;
+  h.limb_layout = LIMB_LAYOUT;
+  h.leg = KNEE_LEG;
   return h;
 }
 

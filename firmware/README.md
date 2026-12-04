@@ -25,6 +25,23 @@ IMUs). This build needs one ESP32 and two MPU6050s. On the I2C bus the two IMUs
 then sit one per leg, so the IMU cables are longer; use shielded cable and keep
 the bus at 400 kHz or lower.
 
+### One-leg build (KNEE layout)
+
+Both IMUs on the same leg; `config.example.h` ships with this layout.
+
+| Part | Connection |
+|---|---|
+| ESP32 DevKit V1 | powered over its USB port (power bank); nothing on VIN |
+| MPU6050 SHANK (GY-521) | VCC→3V3, GND→GND, SDA→GPIO21, SCL→GPIO22, **AD0→GND** (0x68) |
+| MPU6050 THIGH (GY-521) | same four lines (shared), **AD0→3V3** (0x69) |
+| FSR (heel, same leg) | one leg→3V3, other leg→GPIO34; **10 kΩ GPIO34→GND** |
+| XDA, XCL, INT | not connected |
+
+3V3, GND, SDA and SCL are shared, so join them on a small breadboard (or
+solder Y-joints). The I2C scanner must show **0x68 and 0x69**. In `config.h`
+keep `LIMB_LAYOUT "KNEE"` and set `KNEE_LEG` to the leg you wear it on (and
+`FORCE_SIDES` to the same leg).
+
 ## Build
 
 1. Arduino IDE → Boards Manager → install **esp32 by Espressif**.

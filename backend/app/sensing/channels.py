@@ -34,6 +34,14 @@ class ChannelLayout:
     force_units: tuple[str, ...] = ()
     imu_sides: tuple[str, ...] = SIDES
     imu_placements: dict[str, str] = field(default_factory=dict)
+    # BILATERAL (one IMU per leg) or KNEE (shank in the LEFT slot, thigh in
+    # the RIGHT slot, both on `leg`). See protocol_v2.LimbLayout.
+    limb_layout: str = "BILATERAL"
+    leg: str | None = None
+
+    @property
+    def knee(self) -> bool:
+        return self.limb_layout == "KNEE"
 
     @property
     def n_force(self) -> int:
@@ -68,6 +76,8 @@ class ChannelLayout:
             "force_units": list(self.force_units),
             "imu_sides": list(self.imu_sides),
             "imu_placements": dict(self.imu_placements),
+            "limb_layout": self.limb_layout,
+            "leg": self.leg,
             "units": {"acc": "g", "gyro": "deg/s"},
         }
 
@@ -79,6 +89,8 @@ class ChannelLayout:
             force_units=tuple(c.unit.value for c in hello.force_channels),
             imu_sides=tuple(i.side.value for i in hello.imus),
             imu_placements={i.side.value: i.placement.value for i in hello.imus},
+            limb_layout=getattr(getattr(hello, "limb_layout", None), "value", "BILATERAL"),
+            leg=getattr(getattr(hello, "leg", None), "value", None),
         )
 
 

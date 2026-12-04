@@ -493,11 +493,25 @@ class DeviceCalibrator:
                 if v is not None:
                     tilts.append(v)
             tilt_range = float(np.ptp(tilts)) if tilts else None
+            flipped = False
+            if self.layout.knee and tilts:
+                # KNEE layout: sign each segment so the calibration knee bend is
+                # positive (largest excursion from neutral). Shank and thigh then
+                # add up to the knee flexion angle. The axis direction from SVD
+                # alone is only "the way it moved first", which a small wobble
+                # before the bend could flip.
+                peak = tilts[int(np.argmax(np.abs(tilts)))]
+                if peak < 0:
+                    cal.axis = -axis
+                    axis = cal.axis
+                    flipped = True
             moves[side] = (CheckStatus.PASS, {
                 "gyro_rms_dps": round(rms, 2),
                 "rotation_axis_unit": [round(float(x), 4) for x in axis],
                 "tilt_observable": est.observable,
                 "tilt_range_deg": None if tilt_range is None else round(tilt_range, 1),
+                **({"segment": self.layout.imu_placements.get(side), "axis_flipped_for_knee": flipped}
+                   if self.layout.knee else {}),
             })
         self.checks.append(Check(
             "baseline_movement",

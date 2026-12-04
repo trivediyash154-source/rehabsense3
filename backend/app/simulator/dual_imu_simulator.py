@@ -28,7 +28,7 @@ import time
 
 import websockets
 
-from app.simulator.dual_imu import DualImuModel, SideConfig
+from app.simulator.dual_imu import DualImuModel, KneeImuModel, SideConfig
 
 PROTOCOL_VERSION = 2
 BATCH = 10
@@ -47,17 +47,30 @@ SCENARIOS: dict[str, dict] = {
     "RATE_MISMATCH": {"true_rate": 90.0, "desc": "Declares 100 Hz, actually samples at 90 Hz."},
     "FROZEN_LEFT": {"frozen": ("LEFT", 25.0), "desc": "Left IMU repeats one reading from 25 s."},
     "NO_FORCE": {"no_force": True, "desc": "Device has no force channels."},
+    "ONE_LEG_KNEE": {"layout": "KNEE",
+                     "desc": "Both IMUs on the left leg (shank 0x68, thigh 0x69) + left heel FSR; knee angle."},
 }
 
 
 def build_hello(*, device_id: str, rate_hz: float, placement: str, right: bool,
-                force: bool, scenario: str, device_key: str | None) -> dict:
-    """The hello frame, built exactly as the firmware builds it."""
-    imus = [{"side": "LEFT", "placement": placement, "model": "MPU6050", "i2c_address": "0x68",
+                force: bool, scenario: str, device_key: str | None,
+                layout: str = "BILATERAL", leg: str = "LEFT") -> dict:
+    """The hello frame, built exactly as the firmware builds it.
+
+    layout KNEE: both IMUs on `leg` -- shank in the LEFT slot (0x68), thigh in
+    the RIGHT slot (0x69) -- and one heel force channel on that leg.
+    """
+    knee = layout == "KNEE"
+    p_left, p_right = ("SHANK", "THIGH") if knee else (placement, placement)
+    imus = [{"side": "LEFT", "placement": p_left, "model": "MPU6050", "i2c_address": "0x68",
              "accel_range_g": 4, "gyro_range_dps": 500}]
     if right:
-        imus.append({"side": "RIGHT", "placement": placement, "model": "MPU6050",
+        imus.append({"side": "RIGHT", "placement": p_right, "model": "MPU6050",
                      "i2c_address": "0x69", "accel_range_g": 4, "gyro_range_dps": 500})
+    if knee:
+        channels = ((f"heel_{leg.lower()}", leg),) if force else ()
+    else:
+        channels = (("heel_left", "LEFT"), ("heel_right", "RIGHT")) if force else ()
     hello = {
         "type": "hello",
         "protocol_version": PROTOCOL_VERSION,
@@ -67,12 +80,15 @@ def build_hello(*, device_id: str, rate_hz: float, placement: str, right: bool,
         "imus": imus,
         "force_channels": [
             {"id": fid, "side": side, "location": "HEEL", "sensor": "FSR402", "unit": "adc_norm"}
-            for fid, side in ((("heel_left", "LEFT"), ("heel_right", "RIGHT")) if force else ())
+            for fid, side in channels
         ],
         # Declared, never inferred: this is what labels the session SIMULATED.
         "simulated": True,
         "scenario": scenario,
     }
+    if knee:
+        hello["limb_layout"] = "KNEE"
+        hello["leg"] = leg
     if device_key:
         hello["device_key"] = device_key
     return hello
@@ -88,13 +104,15 @@ async def run(args) -> None:
     rate_true = cfg.get("true_rate", rate_declared)
     rng = random.Random(args.seed)
 
-    force_sides = [] if cfg.get("no_force") else ["LEFT", "RIGHT"]
+    knee = cfg.get("layout", args.layout) == "KNEE"
+    force_sides = [] if cfg.get("no_force") else (["LEFT"] if knee else ["LEFT", "RIGHT"])
     uri = f"ws://{args.host}/ws/ingest/v2/{args.session_id}"
     async with websockets.connect(uri, max_size=2**20) as ws:
         await ws.send(json.dumps(build_hello(
             device_id=args.device_id, rate_hz=rate_declared, placement=args.placement,
             right=not cfg.get("right_missing"), force=not cfg.get("no_force"),
-            scenario=args.scenario, device_key=args.device_key)))
+            scenario=args.scenario, device_key=args.device_key,
+            layout="KNEE" if knee else "BILATERAL", leg="LEFT")))
         ack = json.loads(await ws.recv())
         # The server may later push calibration_phase frames; this simulator
         # is time-driven and does not need to read them.
@@ -102,7 +120,7 @@ async def run(args) -> None:
             raise SystemExit(f"handshake refused: {ack}")
         print(f"[sim] handshake accepted · session {ack['session_id']} · scenario {args.scenario}")
 
-        model = DualImuModel(
+        model = (KneeImuModel if knee else DualImuModel)(
             exercise=args.exercise, rate_hz=rate_true, seed=args.seed,
             left=SideConfig(severity=cfg.get("left_severity", 0.0),
                             noise_scale=cfg.get("noise", 1.0)),
@@ -170,6 +188,9 @@ def main() -> None:
                                  "SINGLE_LEG_BALANCE", "KNEE_EXTENSION"])
     parser.add_argument("--scenario", default="SYMMETRIC", choices=sorted(SCENARIOS))
     parser.add_argument("--placement", default="SHANK", choices=["SHANK", "THIGH"])
+    parser.add_argument("--layout", default="BILATERAL", choices=["BILATERAL", "KNEE"],
+                        help="KNEE: both IMUs on one leg (shank 0x68, thigh 0x69). "
+                             "Scenario ONE_LEG_KNEE implies it.")
     parser.add_argument("--rate", type=float, default=100.0)
     parser.add_argument("--duration", type=float, default=60.0)
     parser.add_argument("--seed", type=int, default=7)

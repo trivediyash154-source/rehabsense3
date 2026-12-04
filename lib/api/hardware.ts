@@ -239,6 +239,7 @@ export type SessionLabel = {
 export const HW_SCENARIOS = [
   "SYMMETRIC", "ASYMMETRIC", "SEVERE_ASYMMETRY", "RIGHT_IMU_DROPOUT", "RIGHT_IMU_MISSING",
   "NOISY", "PACKET_LOSS", "DUPLICATES", "CLOCK_DRIFT", "RATE_MISMATCH", "FROZEN_LEFT", "NO_FORCE",
+  "ONE_LEG_KNEE",
 ] as const;
 
 export type ValidationReport = {

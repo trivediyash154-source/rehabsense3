@@ -73,6 +73,24 @@ class ForceUnit(str, enum.Enum):
     NEWTON = "N"
 
 
+class LimbLayout(str, enum.Enum):
+    """How the two IMU slots are worn.
+
+    BILATERAL: one IMU per leg. The LEFT slot (0x68) is on the left leg and
+    the RIGHT slot (0x69) on the right leg; both legs are compared.
+    KNEE: both IMUs on one leg (`leg`). The LEFT slot (0x68) is on the shank
+    and the RIGHT slot (0x69) on the thigh; the server reports the knee angle
+    of that leg. `ImuDescriptor.side` then names the slot, not a leg.
+    """
+
+    BILATERAL = "BILATERAL"
+    KNEE = "KNEE"
+
+
+# Slot -> segment in the KNEE layout (fixed, so firmware and server agree).
+KNEE_SLOT_PLACEMENT = {"LEFT": "SHANK", "RIGHT": "THIGH"}
+
+
 class ImuDescriptor(BaseModel):
     side: Side
     placement: Placement = Placement.SHANK
@@ -117,6 +135,10 @@ class HelloV2(BaseModel):
     # number alone.
     sample_rate_hz: float
     imus: list[ImuDescriptor] = Field(min_length=1, max_length=2)
+    # Omitted by older firmware: BILATERAL (one IMU per leg).
+    limb_layout: LimbLayout = LimbLayout.BILATERAL
+    # KNEE layout only: which leg both IMUs are on.
+    leg: Side | None = None
     force_channels: list[ForceChannelDescriptor] = Field(default_factory=list, max_length=8)
     # Optional shared secret, required when the server sets DEVICE_INGEST_KEY.
     device_key: str | None = Field(default=None, max_length=200)
@@ -152,6 +174,22 @@ class HelloV2(BaseModel):
             raise ValueError("force channel ids must be unique")
         if self.data_source is not None and not self.simulated:
             raise ValueError("data_source may only be declared together with simulated=true")
+        if self.limb_layout is LimbLayout.KNEE:
+            if self.leg is None:
+                raise ValueError("limb_layout KNEE needs leg (LEFT or RIGHT): the leg both IMUs are on")
+            for imu in self.imus:
+                want = KNEE_SLOT_PLACEMENT[imu.side.value]
+                if imu.placement.value != want:
+                    raise ValueError(
+                        f"limb_layout KNEE: the {imu.side.value} slot "
+                        f"({'0x68' if imu.side is Side.LEFT else '0x69'}) must be the {want} IMU, "
+                        f"not {imu.placement.value}"
+                    )
+            for ch in self.force_channels:
+                if ch.side is not None and ch.side != self.leg:
+                    raise ValueError("limb_layout KNEE: force channels must be on the same leg as the IMUs")
+        elif self.leg is not None:
+            raise ValueError("leg is only meaningful with limb_layout KNEE")
         return self
 
     def imu(self, side: Side) -> ImuDescriptor | None:

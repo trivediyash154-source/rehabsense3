@@ -77,7 +77,36 @@ Text frames, JSON objects. Every frame has a `type`.
 | `force_channels` | 0–8 entries; ids unique; `side` may be `null`. **The number is configurable — zero is valid.** |
 | `unit` | `adc_norm` (raw ADC ÷ 4095: a monotonic, non-linear load *proxy*, not force) or `N` only with `calibration_ref` (docs/FORCE_CALIBRATION.md). Stored columns carry the unit: `force_<id>_adc_norm`. |
 | `device_key` | the device's own key from `POST /api/devices/register` (admin/technician). A registered device **must** present it. |
+| `limb_layout` | optional, default `BILATERAL`: the LEFT slot (0x68) is on the left leg and the RIGHT slot (0x69) on the right leg. `KNEE`: both IMUs on one leg (`leg`), the LEFT slot (0x68) on the **shank** and the RIGHT slot (0x69) on the **thigh**; `imus[].side` then names the slot, the placements must be `SHANK` / `THIGH`, and force channels must be on `leg`. See "KNEE layout" below. |
+| `leg` | `LEFT` / `RIGHT`; required with `limb_layout: KNEE`, rejected otherwise. |
 | `simulated` | **omit on real hardware.** Only the simulator sends `true`. A registered device declaring `simulated: true` is refused. |
+
+### KNEE layout (one leg, thigh + shank)
+
+The one-leg build wears both MPU6050s on the same leg:
+
+```
+ESP32 ── I2C (GPIO21 SDA / GPIO22 SCL, 100 kHz)
+   ├── MPU6050 SHANK  AD0→GND  = 0x68  (slot LEFT)
+   └── MPU6050 THIGH  AD0→3V3  = 0x69  (slot RIGHT)
+ESP32 ── GPIO34 ── FSR (heel of the same leg) + 10 kΩ to GND
+```
+
+Data frames are unchanged (`imu_left` = shank, `imu_right` = thigh). The
+server then:
+
+* computes **knee flexion = shank tilt + thigh tilt**, each about its own
+  calibrated rotation axis and signed so that the calibration knee bend is
+  positive; 0 = the standing calibration pose. It is streamed as the
+  `knee_deg` column of `hw_sensor_frame` and summarised under `knee` in the
+  session summary (`rom_deg` = mean knee range per repetition);
+* counts repetitions once, on the knee angle, under the leg's key;
+* runs the activity model on the shank IMU only (single-side model);
+* reports bilateral asymmetry as `SINGLE_SIDE` (there is no second leg).
+
+Calibration for this layout: stand straight and still (this pose is knee
+angle 0), then bend the knee slowly a few times, starting by going down.
+Not validated on hardware: check the angle against a goniometer.
 
 ### Provenance (decided at the handshake, never from the data)
 

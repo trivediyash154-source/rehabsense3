@@ -46,6 +46,13 @@ int main(void) {
   h.imu_present[1] = 0; h.force_count = 0; h.device_key = "";        /* right IMU absent at boot */
   if (rs_format_hello(buf, sizeof buf, &h) >= sizeof buf) return 2;
   printf("%s\n", buf);
+  /* KNEE layout: both IMUs on the left leg, shank 0x68 + thigh 0x69, one heel FSR */
+  static const char* const KIDS[] = {"heel_left"};
+  static const char* const KSIDES[] = {"LEFT"};
+  RsHelloInfo k = {"rehabsense-knee-001", "dual-0.3.0", 100, {1, 1}, "SHANK", {0x68, 0x69},
+                   {0x68, 0x68}, {1, 1}, 4, 500, 1, KIDS, KSIDES, "HEEL", "", "THIGH", "KNEE", "LEFT"};
+  if (rs_format_hello(buf, sizeof buf, &k) >= sizeof buf) return 2;
+  printf("%s\n", buf);
 
   RsSample s[3];
   for (int k = 0; k < 3; k++) {
@@ -99,19 +106,85 @@ def test_firmware_hello_frames_match_the_canonical_schema(firmware_frames):
     assert [i.side.value for i in no_right.imus] == ["LEFT"] and no_right.device_key is None
 
 
+def test_firmware_knee_hello_declares_one_leg_with_shank_and_thigh(firmware_frames):
+    knee = HelloV2.model_validate(firmware_frames[2])
+    assert knee.limb_layout.value == "KNEE" and knee.leg.value == "LEFT"
+    assert [(i.side.value, i.placement.value, i.i2c_address) for i in knee.imus] == [
+        ("LEFT", "SHANK", "0x68"), ("RIGHT", "THIGH", "0x69")]
+    assert [(c.id, c.side.value) for c in knee.force_channels] == [("heel_left", "LEFT")]
+    # Older frames omit the layout and stay BILATERAL.
+    assert "limb_layout" not in firmware_frames[0]
+    assert HelloV2.model_validate(firmware_frames[0]).limb_layout.value == "BILATERAL"
+
+
+CONFIG_HARNESS = r"""
+#include <stdio.h>
+#include <math.h>
+#include "config.example.h"
+#include "rs_frames.h"
+/* The same defaults the sketch applies after including config.h. */
+#ifndef IMU_LEFT_PLACEMENT
+#define IMU_LEFT_PLACEMENT IMU_PLACEMENT
+#endif
+#ifndef IMU_RIGHT_PLACEMENT
+#define IMU_RIGHT_PLACEMENT IMU_PLACEMENT
+#endif
+#ifndef LIMB_LAYOUT
+#define LIMB_LAYOUT ""
+#endif
+#ifndef KNEE_LEG
+#define KNEE_LEG ""
+#endif
+int main(void) {
+  char buf[4096];
+  /* Mirrors helloInfo() in rehabsense_dual_imu.ino. */
+  RsHelloInfo h;
+  h.device_id = DEVICE_ID; h.firmware_version = FIRMWARE_VERSION; h.sample_rate_hz = SAMPLE_RATE_HZ;
+  h.imu_present[0] = 1; h.imu_present[1] = 1; h.placement = IMU_LEFT_PLACEMENT;
+  h.imu_addr[0] = IMU_LEFT_ADDR; h.imu_addr[1] = IMU_RIGHT_ADDR;
+  h.imu_who_am_i[0] = 0x68; h.imu_who_am_i[1] = 0x68; h.imu_config_ok[0] = 1; h.imu_config_ok[1] = 1;
+  h.accel_range_g = 4; h.gyro_range_dps = 500; h.force_count = FORCE_COUNT;
+  h.force_ids = FORCE_IDS; h.force_sides = FORCE_SIDES; h.force_location = FORCE_LOCATION;
+  h.device_key = DEVICE_KEY; h.placement_right = IMU_RIGHT_PLACEMENT;
+  h.limb_layout = LIMB_LAYOUT; h.leg = KNEE_LEG;
+  if (rs_format_hello(buf, sizeof buf, &h) >= sizeof buf) return 2;
+  printf("%s\n", buf);
+  (void)FORCE_PINS; (void)SERVER_CA_PEM;
+  return 0;
+}
+"""
+
+
+def test_shipped_config_example_produces_a_valid_hello(tmp_path):
+    """config.example.h (copied to config.h by users) + the sketch's defaults -> a valid hello."""
+    cc = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
+    if cc is None:
+        pytest.skip("no C compiler available")
+    (tmp_path / "h.c").write_text(CONFIG_HARNESS)
+    exe = tmp_path / "h"
+    subprocess.run([cc, "-std=c11", "-Wall", "-Werror", "-Wno-unused-const-variable", "-Wno-unused-variable", "-Wno-unused-function",
+                    "-I", str(FIRMWARE), "-o", str(exe), str(tmp_path / "h.c"), "-lm"],
+                   check=True, capture_output=True)
+    out = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
+    hello = HelloV2.model_validate(json.loads(out.stdout))
+    assert hello.limb_layout.value == "KNEE" and hello.leg.value == "LEFT"
+    assert [i.placement.value for i in hello.imus] == ["SHANK", "THIGH"]
+    assert len(hello.force_channels) == 1
+
+
 def test_firmware_data_frames_encode_failures_as_null(firmware_frames):
-    pkt = DataPacketV2.model_validate(firmware_frames[2])
+    pkt = DataPacketV2.model_validate(firmware_frames[3])
     s0, s1, s2 = pkt.samples
     assert [s.seq for s in pkt.samples] == [1230, 1231, 1232]
     assert s0.ts == pytest.approx(12.30) and s2.ts == pytest.approx(12.32)
     assert s1.imu_right is None and s1.imu_left is not None   # never substituted
     assert s2.imu_left is None, "a non-finite reading must become null"
     assert s2.force == [pytest.approx(0.41), None]
-    assert DataPacketV2.model_validate(firmware_frames[3]).samples[0].force == []
+    assert DataPacketV2.model_validate(firmware_frames[4]).samples[0].force == []
 
 
 def test_firmware_status_frame_parses(firmware_frames):
-    st = DeviceStatusV2.model_validate(firmware_frames[4])
+    st = DeviceStatusV2.model_validate(firmware_frames[5])
     assert st.imu_right_ok is False and st.i2c_errors_right == 37 and st.imu_reinits_right == 2
 
 

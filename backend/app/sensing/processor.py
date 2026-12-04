@@ -135,9 +135,11 @@ class DualSessionProcessor:
         self.bundle_bi, self.bundle_bi_reason = model_store.get("bilateral")
         self.bundle_single, self.bundle_single_reason = model_store.get("single_side")
         window_s = self.bundle_bi.window_s if self.bundle_bi else s.hw_window_s
-        self.window = SlidingWindowBuffer(window_s, s.hw_stride_s, self.layout.n_channels + 2)
+        self.window = SlidingWindowBuffer(window_s, s.hw_stride_s, self.layout.n_channels + 3)
 
-        # Analysis buffer: session time, calibrated data, tilt L, tilt R.
+        # Analysis buffer: session time, calibrated data, tilt L, tilt R, knee.
+        # The knee column is NaN unless the device is worn in the KNEE layout
+        # (shank IMU in the LEFT slot, thigh IMU in the RIGHT slot, one leg).
         self._buf_t: deque = deque()
         self._buf_x: deque = deque()
 
@@ -214,7 +216,7 @@ class DualSessionProcessor:
         self._buf_t.clear()
         self._buf_x.clear()
         self.window = SlidingWindowBuffer(self.window.window_s, self.window.stride_s,
-                                          self.layout.n_channels + 2)
+                                          self.layout.n_channels + 3)
         events = []
         if previous is not None:
             events.append(Event("calibration_invalidated", {
@@ -396,7 +398,8 @@ class DualSessionProcessor:
 
         cal = self.calibrator.apply(data)
         tilt_l, tilt_r = self._update_tilt(t, cal)
-        rows = np.column_stack([cal, tilt_l, tilt_r])
+        knee = self._knee_angle(tilt_l, tilt_r)
+        rows = np.column_stack([cal, tilt_l, tilt_r, knee])
         for ti, row in zip(t, rows):
             self._buf_t.append(float(ti))
             self._buf_x.append(row)
@@ -406,7 +409,7 @@ class DualSessionProcessor:
         self.window.extend(t, rows)
         self.latency.add("preprocessing", (time.perf_counter() - t_start) * 1000)
 
-        events += self._maybe_frame(t, cal, tilt_l, tilt_r)
+        events += self._maybe_frame(t, cal, tilt_l, tilt_r, knee)
         for w_start, w_end, w_ts, w_rows in self.window.pop_windows():
             events += self._analyse_window(w_start, w_end, w_ts, w_rows)
         events += self._maybe_reps()
@@ -466,8 +469,12 @@ class DualSessionProcessor:
             "instruction": {
                 "PENDING": "Waiting for sensor data.",
                 "HEALTH_CHECK": "Checking both sensors...",
-                "STILL": "Stand still with both sensors in the neutral position.",
-                "MOVEMENT": "Perform a few slow repetitions of the exercise.",
+                "STILL": ("Stand straight and still: this pose is knee angle 0."
+                          if self.layout.knee else
+                          "Stand still with both sensors in the neutral position."),
+                "MOVEMENT": ("Bend the knee slowly a few times (half squats), starting by going down."
+                             if self.layout.knee else
+                             "Perform a few slow repetitions of the exercise."),
                 "COMPLETE": "Calibration complete.",
                 "FAILED": "Calibration failed -- check the sensors and recalibrate.",
             }[c.phase.value],
@@ -554,7 +561,41 @@ class DualSessionProcessor:
                 out[side][i] = np.nan if v is None else v
         return out["LEFT"], out["RIGHT"]
 
-    def _maybe_frame(self, t, cal, tilt_l, tilt_r) -> list[Event]:
+    # ------------------------------------------------------------------ #
+    # KNEE layout: both IMUs on one leg
+    # ------------------------------------------------------------------ #
+
+    @property
+    def knee_ready(self) -> bool:
+        """Both segment angles exist, so the knee angle can be computed."""
+        return (self.layout.knee and self.tilt["LEFT"].axis is not None
+                and self.tilt["RIGHT"].axis is not None)
+
+    def _knee_angle(self, tilt_shank: np.ndarray, tilt_thigh: np.ndarray) -> np.ndarray:
+        """Knee flexion (deg) relative to the standing calibration pose.
+
+        Each segment's tilt is signed so that its first calibration movement
+        (bending the knee) is positive. In a knee bend the shank and the
+        thigh rotate in opposite directions in the world, so with that sign
+        convention the angle between them is the sum of the two tilts. It is
+        0 at the standing calibration pose and grows as the knee bends.
+        """
+        if not self.knee_ready:
+            return np.full(len(tilt_shank), np.nan)
+        return tilt_shank + tilt_thigh
+
+    def _rep_column(self, side: str) -> int:
+        """Analysis column a side's repetitions are detected on."""
+        n = self.layout.n_channels
+        if self.layout.knee:
+            return n + 2
+        return n + (0 if side == "LEFT" else 1)
+
+    def _rep_sides(self) -> list[str]:
+        # KNEE layout: one leg, detected on the knee angle and stored under it.
+        return [self.layout.leg or "LEFT"] if self.layout.knee else ["LEFT", "RIGHT"]
+
+    def _maybe_frame(self, t, cal, tilt_l, tilt_r, knee=None) -> list[Event]:
         step = max(1, int(round(self.rate / self.settings.hw_sensor_frame_hz)))
         for i in range(0, len(t), step):
             row = cal[i]
@@ -570,6 +611,9 @@ class DualSessionProcessor:
                               None if np.isnan(tilt[i]) else round(float(tilt[i]), 2)]
             frame += [None if np.isnan(row[12 + j]) else round(float(row[12 + j]), 4)
                       for j in range(self.layout.n_force)]
+            if self.layout.knee:
+                k = np.nan if knee is None else knee[i]
+                frame.append(None if np.isnan(k) else round(float(k), 2))
             self._frame_rows.append(frame)
             self._keep_trace(frame)
         if self.clock - self._last_frame_emit < 0.2:
@@ -583,13 +627,21 @@ class DualSessionProcessor:
         })]
 
     def frame_columns(self) -> list[str]:
-        return (["t", "left_acc_g", "left_gyro_dps", "left_tilt_deg",
+        # KNEE layout: "left_*" is the shank IMU and "right_*" the thigh IMU
+        # (the slots), and knee_deg is appended after the force columns.
+        cols = (["t", "left_acc_g", "left_gyro_dps", "left_tilt_deg",
                  "right_acc_g", "right_gyro_dps", "right_tilt_deg"] + self.layout.names[12:])
+        return cols + (["knee_deg"] if self.layout.knee else [])
 
     def frame_units(self) -> dict:
-        return {"acc": "g (|a|, calibrated)", "gyro": "deg/s (|w|, bias-corrected)",
-                "tilt": "deg from neutral (segment tilt, not a joint angle)",
-                "force": list(self.layout.force_units)}
+        units = {"acc": "g (|a|, calibrated)", "gyro": "deg/s (|w|, bias-corrected)",
+                 "tilt": "deg from neutral (segment tilt, not a joint angle)",
+                 "force": list(self.layout.force_units)}
+        if self.layout.knee:
+            units["knee"] = ("deg of knee flexion relative to the standing calibration pose "
+                             "(shank tilt + thigh tilt); 0 = as straight as when calibrated")
+            units["slots"] = {"left": "SHANK", "right": "THIGH", "leg": self.layout.leg}
+        return units
 
     def _keep_trace(self, frame: list) -> None:
         if frame[0] - self._last_trace_t < 1.0 / TRACE_HZ - 1e-9:
@@ -607,7 +659,7 @@ class DualSessionProcessor:
 
     def _analysis_arrays(self, seconds: float):
         if not self._buf_t:
-            return np.empty(0), np.empty((0, self.layout.n_channels + 2))
+            return np.empty(0), np.empty((0, self.layout.n_channels + 3))
         t = np.fromiter(self._buf_t, float)
         x = np.vstack(self._buf_x)
         sel = t >= t[-1] - seconds
@@ -620,11 +672,18 @@ class DualSessionProcessor:
                    and float((~np.isnan(w_rows[:, self.layout.side_slice(side)]).any(axis=1)).mean()) >= 0.9)
             for side in ("LEFT", "RIGHT")
         }
-        both = available["LEFT"] and available["RIGHT"]
+        placements = self.layout.imu_placements
+        model_available = available
+        if self.layout.knee:
+            # One leg: the thigh IMU is not "the other leg". The activity model
+            # (trained on shank IMUs) sees the shank IMU only.
+            model_available = {"LEFT": available["LEFT"], "RIGHT": False}
+            placements = {"LEFT": placements.get("LEFT", "SHANK")}
+        both = model_available["LEFT"] and model_available["RIGHT"]
         bundle = self.bundle_bi if both else self.bundle_single
         neutral = {side: self.calibrator.sides[side].g0 for side in ("LEFT", "RIGHT")}
-        activity = classify_window(bundle, w_ts, w_rows[:, :self.layout.n_channels], available,
-                                   self.layout.imu_placements, neutral)
+        activity = classify_window(bundle, w_ts, w_rows[:, :self.layout.n_channels], model_available,
+                                   placements, neutral)
         if bundle is None:
             activity["reason"] = self.bundle_bi_reason if both else self.bundle_single_reason
         self.latency.add("inference", (time.perf_counter() - t_inf) * 1000)
@@ -635,8 +694,11 @@ class DualSessionProcessor:
                                 n=int(round((w_end - w_start) * grid_rate)))
         n = self.layout.n_channels
         avail_ratio = {side: float(available[side]) for side in ("LEFT", "RIGHT")}
-        asym = window_asymmetry(grid[:, 0:6], grid[:, 6:12], grid[:, n], grid[:, n + 1],
-                                grid_rate, self.bilateral_mode, avail_ratio)
+        if self.layout.knee:
+            asym = self._knee_no_bilateral()
+        else:
+            asym = window_asymmetry(grid[:, 0:6], grid[:, 6:12], grid[:, n], grid[:, n + 1],
+                                    grid_rate, self.bilateral_mode, avail_ratio)
         if asym.get("asymmetry_score") is not None:
             self.asym_windows.append(asym)
 
@@ -649,9 +711,11 @@ class DualSessionProcessor:
                                         list(self.layout.force_units), list(self.layout.force_ids))
 
         phases = {}
-        for side, col in (("LEFT", n), ("RIGHT", n + 1)):
+        for side in self._rep_sides():
+            col = self._rep_column(side)
             reps = self.reps[side]
-            if reps and available[side]:
+            seen = (available["LEFT"] and available["RIGHT"]) if self.layout.knee else available[side]
+            if reps and seen:
                 recent = reps[-3:]
                 amp = float(np.mean([r.amplitude_deg for r in recent]))
                 tilt = grid[:, col]
@@ -710,7 +774,7 @@ class DualSessionProcessor:
         if not reps:
             return None
         t, x = self._analysis_arrays(ANALYSIS_SECONDS)
-        col = self.layout.n_channels + (0 if side == "LEFT" else 1)
+        col = self._rep_column(side)
         starts = [r.t_start for r in reps[-3:]]
         vals = [x[np.argmin(np.abs(t - s)), col] for s in starts if len(t)]
         vals = [v for v in vals if np.isfinite(v)]
@@ -725,9 +789,12 @@ class DualSessionProcessor:
         if len(t) < self.rate * 2:
             return []
         events = []
-        n = self.layout.n_channels
-        for side, col in (("LEFT", n), ("RIGHT", n + 1)):
-            if not self.calibrator.sides[side].usable:
+        for side in self._rep_sides():
+            col = self._rep_column(side)
+            if self.layout.knee:
+                if not self.knee_ready:
+                    continue
+            elif not self.calibrator.sides[side].usable:
                 continue
             tilt = x[:, col]
             ok = np.isfinite(tilt)
@@ -739,11 +806,16 @@ class DualSessionProcessor:
                 ok[bad[-1] + 1:] = True
             if ok.sum() < self.rate * 2:
                 continue
-            sl = self.layout.side_slice(side)
-            axis = self.tilt[side].axis
-            if axis is None:
-                continue
-            w_axis = np.einsum("ij,j->i", np.nan_to_num(x[:, sl][:, 3:6]), axis)
+            if self.layout.knee:
+                # Knee angular velocity: the two segment rates about their axes.
+                w_axis = sum(np.einsum("ij,j->i", np.nan_to_num(x[:, self.layout.side_slice(s)][:, 3:6]),
+                                       self.tilt[s].axis) for s in ("LEFT", "RIGHT"))
+            else:
+                sl = self.layout.side_slice(side)
+                axis = self.tilt[side].axis
+                if axis is None:
+                    continue
+                w_axis = np.einsum("ij,j->i", np.nan_to_num(x[:, sl][:, 3:6]), axis)
             # Resample to 50 Hz for detection: cheaper peak search, same reps.
             grid_rate = 50.0
             grid = resample_uniform(t[ok], np.column_stack([tilt[ok], w_axis[ok]]), grid_rate)
@@ -771,7 +843,12 @@ class DualSessionProcessor:
                 last_end = rep.t_end
                 payload = rep.as_dict()
                 payload["kind"] = "gait_cycle" if self.rep_mode is RepMode.GAIT_CYCLE else "repetition"
-                payload["unit_note"] = "rom_proxy_deg is segment tilt range, not a joint angle"
+                if self.layout.knee:
+                    payload["knee_rom_deg"] = payload["rom_proxy_deg"]
+                    payload["unit_note"] = ("knee layout: rom_proxy_deg is the knee flexion range "
+                                            "(shank + thigh tilt), relative to standing")
+                else:
+                    payload["unit_note"] = "rom_proxy_deg is segment tilt range, not a joint angle"
                 events.append(Event("hw_rep", payload, persist="rep"))
         self.latency.add("repetition_detection", (time.perf_counter() - t_rep) * 1000)
         return events
@@ -782,7 +859,47 @@ class DualSessionProcessor:
         rate_factor = 1.0 if m.rate_ok in (True, None) else 0.7
         return float(max(0.0, min(1.0, (1.0 - m.loss_ratio) * (min(avail) if avail else 0) * rate_factor)))
 
+    def _knee_summary(self) -> dict:
+        leg = self.layout.leg or "LEFT"
+        reps = self.reps[leg]
+        out = {
+            "leg": leg,
+            "method": ("knee flexion = shank tilt + thigh tilt, each about its own calibrated rotation "
+                       "axis and signed so the calibration knee bend is positive; 0 = the standing "
+                       "calibration pose"),
+            "available": self.knee_ready,
+            "repetitions": len(reps),
+            "rom_deg_mean": None, "rom_deg_max": None, "peak_flexion_deg_max": None,
+            "validated": False,
+            "note": ("Compare against a goniometer before quoting these numbers; not yet validated "
+                     "on RehabSense hardware."),
+        }
+        if not self.knee_ready:
+            out["reason"] = ("No rotation axis for one of the segments: recalibrate and bend the knee "
+                             "slowly a few times during the movement phase.")
+        if reps:
+            rom = [r.amplitude_deg for r in reps]
+            out["rom_deg_mean"] = round(float(np.mean(rom)), 1)
+            out["rom_deg_max"] = round(float(np.max(rom)), 1)
+        t, x = self._analysis_arrays(ANALYSIS_SECONDS)
+        if len(t):
+            k = x[:, self.layout.n_channels + 2]
+            k = k[np.isfinite(k)]
+            if len(k):
+                out["peak_flexion_deg_max"] = round(float(np.max(k)), 1)
+                out["note_peak"] = "peak over the last 30 s of the session"
+        return out
+
+    def _knee_no_bilateral(self) -> dict:
+        return {"version": BILATERAL_VERSION, "status": "SINGLE_SIDE",
+                "asymmetry_score": None, "confidence": 0.0, "components": {},
+                "message": ("One-leg knee layout: both IMUs are on the same leg (shank and thigh), "
+                            "so there is no left/right comparison. The knee angle is reported instead."),
+                "mode": self.bilateral_mode.value, "limb_layout": "KNEE"}
+
     def _bilateral_summary(self) -> dict:
+        if self.layout.knee:
+            return self._knee_no_bilateral()
         both_declared = {"LEFT", "RIGHT"} <= set(self.layout.imu_sides)
         both_usable = all(self.calibrator.sides[s].usable for s in ("LEFT", "RIGHT"))
         if not both_declared or (self.calibrator.complete and not both_usable):
@@ -924,7 +1041,8 @@ class DualSessionProcessor:
         conf_value = round(sq * (self.calibrator.quality or 0.0), 3)
         total_reps = sum(len(r) for r in self.reps.values())
         classified = sum(self.activity_seconds.values())
-        model = self.bundle_bi or self.bundle_single
+        model = self.bundle_single if self.layout.knee else (self.bundle_bi or self.bundle_single)
+        knee = self._knee_summary() if self.layout.knee else None
         return {
             "analytics_version": PIPELINE_VERSION,
             "pipeline": {
@@ -948,6 +1066,8 @@ class DualSessionProcessor:
                        "disconnects": self.disconnects},
             "repetitions": total_reps,
             "repetition_summary": rep_summary,
+            "limb_layout": self.layout.limb_layout,
+            "knee": knee,
             "repetition_kind": self.rep_mode.value,
             "activity": {
                 "model": None if model is None else f"{model.name}/{model.version}",
@@ -977,8 +1097,9 @@ class DualSessionProcessor:
             },
             "data_quality": {"stream": stream, "calibration_status": self.calibrator.status.value},
             # Fields v1 surfaces read. Not computable from one IMU per leg, so
-            # explicitly null rather than approximated.
-            "rom_deg": None,
+            # explicitly null rather than approximated. The KNEE layout (thigh +
+            # shank IMU on one leg) does measure the knee angle.
+            "rom_deg": None if not knee else knee.get("rom_deg_mean"),
             "symmetry_index_pct": None,
             "recovery_score": None,
             "validation": {

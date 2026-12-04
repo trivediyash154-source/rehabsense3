@@ -38,21 +38,43 @@ static const char SERVER_CA_PEM[] =
 // ---- IMUs (both on one I2C bus) ----
 #define I2C_SDA 21
 #define I2C_SCL 22
-#define I2C_HZ  400000
-// AD0 -> GND = 0x68 (LEFT), AD0 -> 3V3 = 0x69 (RIGHT).
+// 100 kHz: reliable over the ~30-60 cm of wire a wearable needs; a 100 Hz
+// read of both IMUs still takes only ~3 ms of each 10 ms tick.
+#define I2C_HZ  100000
+// AD0 -> GND = 0x68 (LEFT slot), AD0 -> 3V3 = 0x69 (RIGHT slot).
 #define IMU_LEFT_ADDR  0x68
 #define IMU_RIGHT_ADDR 0x69
-// Where each IMU is strapped: SHANK or THIGH (declared, used for domain checks).
-#define IMU_PLACEMENT  "SHANK"
+
+// ---- limb layout: how the two IMUs are worn ----
+// Pick ONE block.
+//
+// (a) KNEE -- the one-leg build: both IMUs on the same leg.
+//     0x68 (AD0 -> GND) on the SHANK, 0x69 (AD0 -> 3V3) on the THIGH, one heel
+//     FSR on that leg. The server reports that leg's knee angle.
+#define LIMB_LAYOUT          "KNEE"
+#define KNEE_LEG             "LEFT"      // the leg you strap it on: "LEFT" or "RIGHT"
+#define IMU_LEFT_PLACEMENT   "SHANK"     // fixed for KNEE: 0x68 = shank
+#define IMU_RIGHT_PLACEMENT  "THIGH"     // fixed for KNEE: 0x69 = thigh
+#define FORCE_COUNT 1
+static const int   FORCE_PINS[]  = {34};
+static const char* FORCE_IDS[]   = {"heel_left"};
+static const char* FORCE_SIDES[] = {"LEFT"};             // same as KNEE_LEG
+//
+// (b) BILATERAL -- one IMU per leg: 0x68 on the left shank, 0x69 on the right
+//     shank, one heel FSR per leg. Comment out block (a) and use:
+// #define LIMB_LAYOUT          "BILATERAL"
+// #define KNEE_LEG             ""
+// #define IMU_LEFT_PLACEMENT   "SHANK"
+// #define IMU_RIGHT_PLACEMENT  "SHANK"
+// #define FORCE_COUNT 2
+// static const int   FORCE_PINS[]  = {34, 35};
+// static const char* FORCE_IDS[]   = {"heel_left", "heel_right"};
+// static const char* FORCE_SIDES[] = {"LEFT", "RIGHT"};   // or "null"
 
 // ---- force channels ----
 // ADC1 pins only (GPIO 32-39). ADC2 is unusable while Wi-Fi is on.
 // Set FORCE_COUNT to 0 if no force sensor is fitted (keep one placeholder
-// entry in each array below: C++ does not allow empty arrays).
-#define FORCE_COUNT 2
-static const int   FORCE_PINS[]  = {34, 35};
-static const char* FORCE_IDS[]   = {"heel_left", "heel_right"};
-static const char* FORCE_SIDES[] = {"LEFT", "RIGHT"};   // or "null"
+// entry in each array above: C++ does not allow empty arrays).
 static const char* FORCE_LOCATION = "HEEL";
 
 // ---- optional battery divider (ADC1). -1 to disable. ----

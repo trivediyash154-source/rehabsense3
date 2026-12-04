@@ -275,3 +275,39 @@ class DualImuModel:
             out[key] = dict(zip(("ax", "ay", "az", "gx", "gy", "gz"), (round(float(x), 5) for x in v)))
         out["force"] = [round(self._force(s, t_eff), 4) for s in self.force_sides]
         return out
+
+
+@dataclass
+class KneeImuModel(DualImuModel):
+    """Both IMUs on ONE leg: shank in the LEFT slot (0x68), thigh in the RIGHT slot (0x69).
+
+    SYNTHETIC DATA, for the KNEE limb layout. The knee flexes by k(t) (the
+    exercise profile rescaled to `knee_peak_deg`); the shank tilts by
+    `shank_share * k` one way and the thigh by `(1 - shank_share) * k` the
+    other way about the same medio-lateral axis, as in a squat. Each IMU
+    still has its own random mounting rotation, bias and noise.
+    """
+
+    knee_peak_deg: float = 90.0
+    shank_share: float = 0.4
+
+    def knee(self, t: float) -> float:
+        """Ground-truth knee flexion (deg) at movement time t (0 = standing)."""
+        base = DualImuModel.tilt(self, "LEFT", t)
+        return base * self.knee_peak_deg / max(self.profile["amp"], 1e-6)
+
+    def tilt(self, side: str, t: float) -> float:
+        k = self.knee(t)
+        if side == "LEFT":                       # shank slot
+            return self.shank_share * k
+        return -(1.0 - self.shank_share) * k     # thigh slot rotates the other way
+
+    def knee_at_device_time(self, t_device: float) -> float:
+        """Ground truth on the same time base as sample()."""
+        t_move = t_device - self.still_s
+        if t_move < 0:
+            return 0.0
+        if t_move < self.calib_move_s:
+            return self.knee(t_move * 0.6)
+        return self.knee(t_move - self.calib_move_s + self.calib_move_s * 0.6)
+

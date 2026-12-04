@@ -164,8 +164,13 @@ function Body({
     };
   }, [playing, speed, end]);
 
+  // KNEE layout (one leg): LEFT slot = shank IMU, RIGHT slot = thigh IMU, plus knee_deg.
+  const knee = col.knee_deg !== undefined;
   const tiltData = useMemo(
-    () => rows.map((r) => ({ t: Number(r[0]), left: r[col.left_tilt_deg] as number | null, right: r[col.right_tilt_deg] as number | null })),
+    () => rows.map((r) => ({
+      t: Number(r[0]), left: r[col.left_tilt_deg] as number | null, right: r[col.right_tilt_deg] as number | null,
+      ...(col.knee_deg !== undefined ? { knee: r[col.knee_deg] as number | null } : {}),
+    })),
     [rows, col],
   );
   const forceData = useMemo(
@@ -176,10 +181,14 @@ function Body({
     }),
     [rows, col, forceCols],
   );
-  const tiltLines = useMemo(() => [
+  const tiltLines = useMemo(() => (knee ? [
+    { key: "knee", label: "Knee flexion", color: c.amber },
+    { key: "left", label: "Shank tilt", color: c.teal },
+    { key: "right", label: "Thigh tilt", color: c.violet },
+  ] : [
     { key: "left", label: "Left shank tilt", color: c.teal },
     { key: "right", label: "Right shank tilt", color: c.violet },
-  ], [c]);
+  ]), [c, knee]);
   const forceLines = useMemo(() => forceCols.map((name) => ({
     key: name, label: `${forceLabel(name)} (normalised)`, color: name.includes("right") ? c.violet : c.teal,
   })), [forceCols, c]);
@@ -269,7 +278,7 @@ function Body({
             )}
             <div className="mv-readouts">
               <div>
-                <span className="eyebrow">LEFT</span>
+                <span className="eyebrow">{knee ? "SHANK" : "LEFT"}</span>
                 <dl>
                   <div><dt>Tilt</dt><dd>{num(v("left_tilt_deg"), 1, "°")}</dd></div>
                   <div><dt>|ω|</dt><dd>{num(v("left_gyro_dps"), 0, "°/s")}</dd></div>
@@ -278,7 +287,7 @@ function Body({
                 </dl>
               </div>
               <div>
-                <span className="eyebrow">RIGHT</span>
+                <span className="eyebrow">{knee ? "THIGH" : "RIGHT"}</span>
                 <dl>
                   <div><dt>Tilt</dt><dd>{num(v("right_tilt_deg"), 1, "°")}</dd></div>
                   <div><dt>|ω|</dt><dd>{num(v("right_gyro_dps"), 0, "°/s")}</dd></div>
@@ -287,9 +296,13 @@ function Body({
                 </dl>
               </div>
               <div>
-                <span className="eyebrow">BILATERAL</span>
+                <span className="eyebrow">{knee ? "KNEE (ONE LEG)" : "BILATERAL"}</span>
                 <dl>
-                  <div><dt>Tilt L − R</dt><dd>{v("left_tilt_deg") != null && v("right_tilt_deg") != null ? num((v("left_tilt_deg") as number) - (v("right_tilt_deg") as number), 1, "°") : "—"}</dd></div>
+                  {knee ? (
+                    <div><dt>Knee angle</dt><dd>{num(v("knee_deg"), 1, "°")}</dd></div>
+                  ) : (
+                    <div><dt>Tilt L − R</dt><dd>{v("left_tilt_deg") != null && v("right_tilt_deg") != null ? num((v("left_tilt_deg") as number) - (v("right_tilt_deg") as number), 1, "°") : "—"}</dd></div>
+                  )}
                   <div><dt>Activity (model)</dt><dd>{activityNow ? `${activityLabel(activityNow.activity)}${activityNow.status !== "OK" ? " (low conf.)" : ""}` : "—"}</dd></div>
                   <div><dt>Window MQI</dt><dd>{num(windowNow?.mqi)}</dd></div>
                   <div><dt>Window asym.</dt><dd>{windowNow?.asymmetry_score == null ? "—" : num(windowNow.asymmetry_score * 100, 1, "%")}</dd></div>

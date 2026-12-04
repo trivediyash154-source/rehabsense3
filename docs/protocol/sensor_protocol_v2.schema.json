@@ -325,6 +325,15 @@
           "title": "ImuDescriptor",
           "type": "object"
         },
+        "LimbLayout": {
+          "description": "How the two IMU slots are worn.\n\nBILATERAL: one IMU per leg. The LEFT slot (0x68) is on the left leg and\nthe RIGHT slot (0x69) on the right leg; both legs are compared.\nKNEE: both IMUs on one leg (`leg`). The LEFT slot (0x68) is on the shank\nand the RIGHT slot (0x69) on the thigh; the server reports the knee angle\nof that leg. `ImuDescriptor.side` then names the slot, not a leg.",
+          "enum": [
+            "BILATERAL",
+            "KNEE"
+          ],
+          "title": "LimbLayout",
+          "type": "string"
+        },
         "Placement": {
           "description": "Where an IMU is strapped. Declared by whoever fits the device.",
           "enum": [
@@ -408,6 +417,21 @@
           "minItems": 1,
           "title": "Imus",
           "type": "array"
+        },
+        "leg": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Side"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "limb_layout": {
+          "$ref": "#/$defs/LimbLayout",
+          "default": "BILATERAL"
         },
         "protocol_version": {
           "title": "Protocol Version",

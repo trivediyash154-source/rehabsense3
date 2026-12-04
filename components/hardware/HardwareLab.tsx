@@ -509,16 +509,24 @@ function Trace({ rows, columns, keys, labels, unit, title }: {
 function SignalsPanel({ live }: { live: HwLiveState }) {
   const cols = live.frameColumns;
   const forceKeys = cols.filter((c) => c.startsWith("force_"));
+  // KNEE layout (one leg): the LEFT slot is the shank IMU and the RIGHT slot
+  // the thigh IMU, and the server adds a knee_deg column.
+  const knee = cols.includes("knee_deg");
+  const [a, b] = knee ? ["Shank", "Thigh"] : ["Left", "Right"];
   return (
     <section className="hw-panel">
-      <span className="eyebrow">LIVE SENSORS · LAST 10 s · CALIBRATED</span>
+      <span className="eyebrow">LIVE SENSORS · LAST 10 s · CALIBRATED{knee ? " · ONE LEG (KNEE)" : ""}</span>
       <div className="hw-traces">
+        {knee && (
+          <Trace rows={live.frames} columns={cols} keys={["knee_deg"]}
+                 labels={["Knee flexion"]} unit="°" title="KNEE ANGLE (0 = STANDING CALIBRATION)" />
+        )}
         <Trace rows={live.frames} columns={cols} keys={["left_acc_g", "right_acc_g"]}
-               labels={["Left |a|", "Right |a|"]} unit="g" title="ACCELERATION" />
+               labels={[`${a} |a|`, `${b} |a|`]} unit="g" title="ACCELERATION" />
         <Trace rows={live.frames} columns={cols} keys={["left_gyro_dps", "right_gyro_dps"]}
-               labels={["Left |ω|", "Right |ω|"]} unit="°/s" title="ANGULAR VELOCITY" />
+               labels={[`${a} |ω|`, `${b} |ω|`]} unit="°/s" title="ANGULAR VELOCITY" />
         <Trace rows={live.frames} columns={cols} keys={["left_tilt_deg", "right_tilt_deg"]}
-               labels={["Left tilt", "Right tilt"]} unit="°" title="SEGMENT TILT FROM NEUTRAL" />
+               labels={[`${a} tilt`, `${b} tilt`]} unit="°" title="SEGMENT TILT FROM NEUTRAL" />
         {forceKeys.length > 0 ? (
           <Trace rows={live.frames} columns={cols} keys={forceKeys}
                  labels={forceKeys.map((k) => k.replace("force_", ""))} unit="adc_norm"
@@ -581,7 +589,7 @@ function AsymmetryCard({ b }: { b: Bilateral | null }) {
     <div className="hw-card">
       <span className="mono">BILATERAL ASYMMETRY · RESEARCH METRIC</span>
       {!b ? <p className="hw-empty">Waiting for sufficient sensor data…</p>
-        : b.status === "SINGLE_SIDE" ? <p className="hw-empty">Both IMUs are required — one side is not reporting.</p>
+        : b.status === "SINGLE_SIDE" ? <p className="hw-empty">{b.message ?? "Both IMUs are required — one side is not reporting."}</p>
         : b.status === "NO_MOVEMENT" ? <p className="hw-empty">Neither side is moving.</p>
         : b.asymmetry_score == null ? <p className="hw-empty">{b.message ?? "Not enough data."}</p>
         : (
