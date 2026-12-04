@@ -1109,8 +1109,15 @@ function TwoLegLab() {
     hardwareApi
       .pairComparison(p.left)
       .then((c) => {
-        if (!c.ended) setPair(p);
-        else localStorage.removeItem(PAIR_KEY);
+        if (!c.ended) {
+          setPair(p);
+          return;
+        }
+        try {
+          localStorage.removeItem(PAIR_KEY);
+        } catch {
+          /* ignore */
+        }
       })
       .catch(() => {
         try {
@@ -1359,7 +1366,7 @@ function LegLivePanel({ leg, sessionId, live, canEdit, onRecalibrate }: {
   const conn = live.connection;
   const cal = live.calibration;
   const knee = lastValue(live, "knee_deg");
-  const reps = live.reps.filter((r) => r.side === leg && r.kind === "repetition");
+  const reps = live.reps.filter((r) => r.side === leg);
   const cols = live.frameColumns;
   const forceKeys = cols.filter((c) => c.startsWith("force_"));
   const name = leg === "LEFT" ? "Left" : "Right";

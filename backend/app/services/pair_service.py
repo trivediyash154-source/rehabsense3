@@ -252,7 +252,8 @@ def compare_metrics(left: dict, right: dict, operated_leg: str | None) -> dict:
         verdict = (f"{headline['label']}: operated ({operated.lower()}) leg is "
                    f"{headline['lsi_pct']:.0f}% of the other leg "
                    f"({'at or above' if headline['lsi_pct'] >= LSI_REFERENCE_PCT else 'below'} "
-                   f"the {LSI_REFERENCE_PCT:.0f}% reference).")
+                   f"the {LSI_REFERENCE_PCT:.0f}% reference); the legs differ by "
+                   f"{headline['asymmetry_pct']:.0f}%.")
     else:
         verdict = f"{headline['label']}: legs differ by {headline['asymmetry_pct']:.0f}%."
     return {
