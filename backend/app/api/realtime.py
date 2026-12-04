@@ -475,12 +475,13 @@ async def _ingest_v2_session(websocket: WebSocket, session_id: int, hello) -> No
                 continue
             alive = await hw_registry.process(session_id, packet.samples, arrival, packet.sent_ts)
             phase = hw_registry.calibration_phase(session_id)
-            if alive and phase != last_phase:
+            hw_now = hw_registry.get(session_id)
+            if alive and hw_now is not None and phase != last_phase:
                 last_phase = phase
-                ev = hw_registry.get(session_id).processor.calibration_event().payload
+                ev = hw_now.processor.calibration_event().payload
                 await websocket.send_json({"type": "calibration_phase", "sequence": ev["sequence"],
                                            "phase": phase, "instruction": ev["instruction"]})
-            if not alive:
+            if not alive or hw_now is None:
                 # The session was ended from the UI; stop the device streaming
                 # into nothing.
                 await websocket.send_json(ProtocolError(
