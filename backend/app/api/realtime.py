@@ -252,8 +252,13 @@ async def ingest(websocket: WebSocket, session_id: int, leg: str = Query(...)):
 # ---------------------------------------------------------------------- #
 
 async def _refuse(websocket: WebSocket, code: str, message: str) -> None:
-    await websocket.send_json(ProtocolError(code=code, message=message).model_dump())
-    await websocket.close(code=1008)
+    try:
+        await websocket.send_json(ProtocolError(code=code, message=message).model_dump())
+        await websocket.close(code=1008)
+    except (WebSocketDisconnect, RuntimeError):
+        # The device hung up first (e.g. an auto-join board retrying): there
+        # is nobody left to tell.
+        pass
 
 
 async def _read_hello_v2(websocket: WebSocket):
