@@ -333,7 +333,9 @@ static void onServerText(const char* msg, size_t len) {
         bool session_gone = strstr(msg, "SESSION_ENDED") || strstr(msg, "SESSION_NOT_ACTIVE") ||
                             strstr(msg, "SESSION_NOT_FOUND") || strstr(msg, "NO_WAITING_SESSION") ||
                             strstr(msg, "DEVICE_ALREADY_ATTACHED") || strstr(msg, "DEVICE_MISMATCH");
-        if (RS_AUTO_JOIN && session_gone) {
+        // Over USB the bridge owns the connection and simply reconnects, so a
+        // refused handshake is retried rather than halting the board.
+        if (RS_AUTO_JOIN && (session_gone || RS_USB_LINK)) {
           // Auto-join: this session is over (or none is waiting yet). Drop
           // the socket; the library reconnects and the server hands this
           // board the next session started for its leg.
@@ -377,10 +379,12 @@ static void usbPoll() {
       continue;
     }
     line[len] = 0;
-    if (strcmp(line, "@PING") == 0) Serial.println("@READY");
-    else if (strcmp(line, "@CONNECTED") == 0) onLinkUp();
-    else if (strcmp(line, "@DISCONNECTED") == 0) onLinkDown();
-    else if (line[0] == '{') onServerText(line, len);
+    // strstr, not strcmp: noise left in the UART at boot can precede a command.
+    const char* brace = strchr(line, '{');
+    if (strstr(line, "@DISCONNECTED")) onLinkDown();
+    else if (strstr(line, "@CONNECTED")) onLinkUp();
+    else if (strstr(line, "@PING")) Serial.println("@READY");
+    else if (brace) onServerText(brace, len - (brace - line));
     len = 0;
   }
 }
