@@ -26,6 +26,11 @@ static const char SERVER_CA_PEM[] =
 //   N = always stream into session N (old behaviour).
 #define SESSION_ID     0
 
+// USB link: 1 = send the data through the USB cable to the computer
+// (run firmware/usb_bridge.py there) instead of Wi-Fi. Use it when the
+// hotspot is 5 GHz only: the ESP32 radio is 2.4 GHz only.
+#define RS_USB_LINK 0
+
 // ---- which leg this board is on ----
 // Two-leg build: one identical board per leg. This line is the ONLY
 // difference between the two uploads: 0 for the left-leg board, 1 for the

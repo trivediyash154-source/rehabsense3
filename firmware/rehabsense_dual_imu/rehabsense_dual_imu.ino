@@ -52,6 +52,13 @@
 #endif
 // SESSION_ID 0 = auto-join (/ws/ingest/v2/auto): no reflash per session.
 #define RS_AUTO_JOIN (SESSION_ID == 0)
+// USB link: frames go over the USB cable to firmware/usb_bridge.py on the
+// computer, which relays them to /ws/ingest/v2/auto. No Wi-Fi needed (the
+// ESP32 radio is 2.4 GHz only, so this also works next to a 5 GHz hotspot).
+#ifndef RS_USB_LINK
+#define RS_USB_LINK 0
+#endif
+#define RS_USB_BAUD 921600
 
 static_assert(1000 % SAMPLE_RATE_HZ == 0, "SAMPLE_RATE_HZ must divide 1000 (e.g. 50, 100, 200)");
 static_assert(FORCE_COUNT >= 0 && FORCE_COUNT <= RS_MAX_FORCE, "FORCE_COUNT out of range");
@@ -225,12 +232,37 @@ static RsHelloInfo helloInfo() {
   return h;
 }
 
+// One write per frame: the UART driver locks per write, so a log line from
+// the sampling task can never land inside a frame.
+static bool linkSend(const char* buf, size_t n) {
+#if RS_USB_LINK
+  static char out[4400];
+  if (n + 3 > sizeof(out)) return false;
+  out[0] = '@';
+  out[1] = 'J';
+  memcpy(out + 2, buf, n);
+  out[n + 2] = '\n';
+  Serial.write((const uint8_t*)out, n + 3);
+  return true;
+#else
+  return ws.sendTXT(buf, n);
+#endif
+}
+
+static void linkClose() {
+#if RS_USB_LINK
+  Serial.println("@CLOSE");
+#else
+  ws.disconnect();
+#endif
+}
+
 static void sendHello() {
   static char buf[1600];
   RsHelloInfo h = helloInfo();
   size_t n = rs_format_hello(buf, sizeof(buf), &h);
   if (n >= sizeof(buf)) { Serial.println("hello frame too large"); return; }
-  ws.sendTXT(buf, n);
+  linkSend(buf, n);
 }
 
 static void sendBatch() {
@@ -243,7 +275,7 @@ static void sendBatch() {
   size_t n = rs_format_data(buf, sizeof(buf), batch, SAMPLES_PER_PACKET, FORCE_COUNT,
                             esp_timer_get_time() / 1e6);
   if (n >= sizeof(buf)) { Serial.println("data frame too large"); return; }
-  if (ws.sendTXT(buf, n)) g_tail = tail + SAMPLES_PER_PACKET;
+  if (linkSend(buf, n)) g_tail = tail + SAMPLES_PER_PACKET;
 }
 
 static void sendStatus() {
@@ -253,7 +285,7 @@ static void sendStatus() {
 #if BATTERY_ADC_PIN >= 0
   st.battery_v = analogReadMilliVolts(BATTERY_ADC_PIN) / 1000.0f * BATTERY_DIVIDER;
 #endif
-  st.wifi_rssi_dbm = WiFi.RSSI();
+  st.wifi_rssi_dbm = RS_USB_LINK ? 0 : WiFi.RSSI();
   st.imu_ok[0] = g_imu_present[0] && g_imu_ok[0];
   st.imu_ok[1] = g_imu_present[1] && g_imu_ok[1];
   st.free_heap = ESP.getFreeHeap();
@@ -265,25 +297,24 @@ static void sendStatus() {
   st.imu_reinits[1] = g_imu_reinits[1];
   st.sample_overruns = g_sample_overruns;
   size_t n = rs_format_status(buf, sizeof(buf), &st);
-  if (n < sizeof(buf)) ws.sendTXT(buf, n);
+  if (n < sizeof(buf)) linkSend(buf, n);
 }
 
-// ---------------------------------------------------------------- WebSocket
-static void onWs(WStype_t type, uint8_t* payload, size_t len) {
-  switch (type) {
-    case WStype_CONNECTED:
-      Serial.println("ws connected; sending hello");
-      g_acked = false;
-      g_streaming = false;
-      sendHello();
-      break;
-    case WStype_DISCONNECTED:
-      Serial.println("ws disconnected (samples taken meanwhile are dropped; seq shows the gap)");
-      g_acked = false;
-      g_streaming = false;
-      break;
-    case WStype_TEXT: {
-      const char* msg = (const char*)payload;
+// ---------------------------------------------------------------- server link
+static void onLinkUp() {
+  Serial.println("ws connected; sending hello");
+  g_acked = false;
+  g_streaming = false;
+  sendHello();
+}
+
+static void onLinkDown() {
+  Serial.println("ws disconnected (samples taken meanwhile are dropped; seq shows the gap)");
+  g_acked = false;
+  g_streaming = false;
+}
+
+static void onServerText(const char* msg, size_t len) {
       if (strstr(msg, "\"hello_ack\"")) {
         g_tail = g_head;          // discard anything taken before the server listened
         g_acked = true;
@@ -308,7 +339,7 @@ static void onWs(WStype_t type, uint8_t* payload, size_t len) {
           // board the next session started for its leg.
           g_acked = false;
           g_streaming = false;
-          ws.disconnect();
+          linkClose();
           Serial.println("waiting for a session for this leg (start one on the Hardware page)");
         } else if (session_gone || strstr(msg, "DEVICE_UNAUTHORIZED") ||
             strstr(msg, "INVALID_HANDSHAKE") || strstr(msg, "AUTO_JOIN_DISABLED") ||
@@ -317,16 +348,43 @@ static void onWs(WStype_t type, uint8_t* payload, size_t len) {
           g_halted = true;
           g_acked = false;
           g_streaming = false;
-          ws.disconnect();
+          linkClose();
           Serial.println("halted: fix the cause (session id / device key) and reset the board");
         }
       }
-      break;
-    }
-    default:
-      break;
+}
+
+static void onWs(WStype_t type, uint8_t* payload, size_t len) {
+  switch (type) {
+    case WStype_CONNECTED:    onLinkUp(); break;
+    case WStype_DISCONNECTED: onLinkDown(); break;
+    case WStype_TEXT:         onServerText((const char*)payload, len); break;
+    default: break;
   }
 }
+
+#if RS_USB_LINK
+// Lines from usb_bridge.py: "@PING" (are you there?), "@CONNECTED" (socket to
+// the server is open), "@DISCONNECTED", or a JSON frame from the server.
+static void usbPoll() {
+  static char line[2048];
+  static size_t len = 0;
+  while (Serial.available()) {
+    char c = (char)Serial.read();
+    if (c == '\r') continue;
+    if (c != '\n') {
+      if (len < sizeof(line) - 1) line[len++] = c;
+      continue;
+    }
+    line[len] = 0;
+    if (strcmp(line, "@PING") == 0) Serial.println("@READY");
+    else if (strcmp(line, "@CONNECTED") == 0) onLinkUp();
+    else if (strcmp(line, "@DISCONNECTED") == 0) onLinkDown();
+    else if (line[0] == '{') onServerText(line, len);
+    len = 0;
+  }
+}
+#endif
 
 // ---------------------------------------------------------------- LED
 // Slow blink: not connected.   Double flash: sensor health check.
@@ -347,7 +405,13 @@ static void updateLed() {
 
 // ---------------------------------------------------------------- setup / loop
 void setup() {
+#if RS_USB_LINK
+  Serial.setTxBufferSize(8192);
+  Serial.setRxBufferSize(4096);
+  Serial.begin(RS_USB_BAUD);
+#else
   Serial.begin(115200);
+#endif
   pinMode(LED_PIN, OUTPUT);
   Wire.begin(I2C_SDA, I2C_SCL, I2C_HZ);
   Wire.setTimeOut(5);   // ms: a wedged bus must not stall the sampling task
@@ -362,6 +426,10 @@ void setup() {
   analogReadResolution(12);
   for (int i = 0; i < FORCE_COUNT; i++) analogSetPinAttenuation(FORCE_PINS[i], ADC_11db);
 
+#if RS_USB_LINK
+  Serial.printf("USB link mode: device %s  leg %s  (run firmware/usb_bridge.py)\n", DEVICE_ID, KNEE_LEG);
+  WiFi.mode(WIFI_OFF);
+#else
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.printf("wifi %s", WIFI_SSID);
@@ -406,16 +474,24 @@ void setup() {
   ws.onEvent(onWs);
   ws.setReconnectInterval(RS_AUTO_JOIN ? 3000 : 2000);
   ws.enableHeartbeat(15000, 3000, 2);
+#endif
 
   // Same core as loop() but higher priority: the sampler preempts network
   // work, never the other way round. Only this task touches the I2C bus.
   xTaskCreatePinnedToCore(sampleTask, "sample", 4096, nullptr, configMAX_PRIORITIES - 2,
                           nullptr, 1);
+#if RS_USB_LINK
+  Serial.println("@READY");
+#endif
 }
 
 void loop() {
   if (g_halted) { updateLed(); delay(100); return; }
+#if RS_USB_LINK
+  usbPoll();
+#else
   ws.loop();
+#endif
   updateLed();
   if (g_acked) {
     sendBatch();
