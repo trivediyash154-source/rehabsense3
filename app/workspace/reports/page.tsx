@@ -10,6 +10,7 @@ import { useData } from "@/lib/api/DataProvider";
 import { downloadFile } from "@/lib/api/download";
 import { ReportsPanel } from "@/components/movement/ReportsPanel";
 import { ResearchNote } from "@/components/movement/Provenance";
+import { ReportCover } from "@/components/movement/ReportCover";
 
 export default function ReportsPage() {
   const { hasMovement } = useData();
@@ -27,6 +28,7 @@ function MovementReports() {
         lede="A PDF made from the recorded tests. Open it here, download it, or print it for the clinic."
       />
       <ResearchNote synthetic={synthetic} />
+      {patient && <ReportCover patientId={patient.id} patientName={patient.name} />}
       <section className="rpx-what" aria-label="What a report contains">
         <div><FileText size={20} aria-hidden="true" /><strong>Left against right</strong><span>Every two-leg test in one table: reps, knee range, deepest bend and balance.</span></div>
         <div><TrendingUp size={20} aria-hidden="true" /><strong>Change over time</strong><span>Movement quality and asymmetry across the recorded period.</span></div>

@@ -49,7 +49,10 @@ export function TodayChecklist() {
         <div>
           <span className="eyebrow">Today&apos;s exercises</span>
           <h3>{plan.stage.title}</h3>
-          <p>Picked from the latest test. Tick each one when it is done.</p>
+          <p>Picked from the latest test. Tick each one when it is done, or let a guided session tick them for you.</p>
+          <Link href={`/workspace/exercises?rec=${rec!.id}&guided=1`} className="button tc-start">
+            <Play size={15} aria-hidden="true" /> Start guided session
+          </Link>
         </div>
         <div className="tc-count" aria-label={`${count} of ${items.length} done`}>
           <strong>{count}/{items.length}</strong>

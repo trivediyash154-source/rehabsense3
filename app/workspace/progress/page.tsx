@@ -20,7 +20,7 @@ export default function ProgressPage() {
   const { hasMovement, patient } = useData();
   const list = useApi(() => replayApi.recordings(null), []);
   const own = (list.data?.items ?? []).filter((r) => !patient || r.patient_id === patient.id);
-  if (list.loading && !list.data) return <Loading what="the recorded tests" />;
+  if (list.loading && !list.data) return <Loading what="the recorded tests" page />;
   // Recorded knee tests first: how each leg and the balance between them changed.
   if (own.length) {
     return (

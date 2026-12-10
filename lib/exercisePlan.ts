@@ -29,6 +29,10 @@ export type Exercise = {
   legs: "operated" | "both";
   /** Seconds per repetition in the 3D model; a long hold is shown as a slow wave. */
   period: number;
+  /** For the guided session: sets, and either reps per set or seconds held. */
+  sets: number;
+  reps?: number;
+  hold?: number;
 };
 
 export const LIBRARY: Exercise[] = [
@@ -36,85 +40,85 @@ export const LIBRARY: Exercise[] = [
     id: "quad-set", name: "Quad sets", goal: "straighten",
     how: ["Sit or lie with the leg straight.", "Tighten the thigh muscle and push the back of the knee down.", "Hold 5 seconds, then relax."],
     dose: "10 holds, 3 times a day", video: "0taDLymu4SU", source: "Physical therapist demonstration",
-    range: [0, 6], legs: "operated", period: 5,
+    range: [0, 6], legs: "operated", period: 5, sets: 1, reps: 10,
   },
   {
     id: "heel-prop", name: "Heel prop", goal: "straighten",
     how: ["Sit with the heel resting on a rolled towel, knee unsupported.", "Let gravity straighten the knee.", "Relax the thigh and stay still."],
     dose: "3 to 5 minutes, a few times a day", video: "apRqmmDCclI", source: "BSR Physical Therapy",
-    range: [0, 8], legs: "operated", period: 8,
+    range: [0, 8], legs: "operated", period: 8, sets: 1, hold: 180,
   },
   {
     id: "prone-hang", name: "Prone hang", goal: "straighten",
     how: ["Lie face down with the legs hanging off the end of the bed from the knee.", "Let the lower legs hang.", "Breathe and relax the thigh."],
     dose: "3 to 5 minutes", video: "522IEV_3U1A", source: "Physical therapist demonstration",
-    range: [0, 10], legs: "operated", period: 8,
+    range: [0, 10], legs: "operated", period: 8, sets: 1, hold: 180,
   },
   {
     id: "straight-leg-raise", name: "Straight leg raise", goal: "strength",
     how: ["Lie on your back, other knee bent.", "Tighten the thigh so the knee is fully straight.", "Lift the straight leg to the height of the other knee, lower slowly."],
     dose: "10 lifts, 3 sets", video: "ZiBZsFKDkUo", source: "MOON Knee Group",
-    range: [0, 5], legs: "operated", period: 3,
+    range: [0, 5], legs: "operated", period: 3, sets: 3, reps: 10,
   },
   {
     id: "heel-slide", name: "Heel slides", goal: "bend",
     how: ["Lie on your back, legs straight.", "Slide the heel towards you, bending the knee as far as is comfortable.", "Slide back until straight."],
     dose: "15 slides, 2 to 3 sets", video: "8nySM2zJxpM", source: "ACL rehabilitation, phase 1",
-    range: [0, 95], legs: "operated", period: 4,
+    range: [0, 95], legs: "operated", period: 4, sets: 3, reps: 15,
   },
   {
     id: "seated-heel-slide", name: "Seated heel slide", goal: "bend",
     how: ["Sit on a chair, foot flat on the floor.", "Slide the foot back under the chair to bend the knee.", "Hold a few seconds, slide forward again."],
     dose: "15 slides, 2 sets", video: "la66yOtIGuc", source: "ACL rehabilitation, phase 1",
-    range: [10, 100], legs: "operated", period: 4,
+    range: [10, 100], legs: "operated", period: 4, sets: 2, reps: 15,
   },
   {
     id: "wall-slide", name: "Wall slides", goal: "bend",
     how: ["Lie on your back with the feet up on a wall.", "Let the foot slide down the wall, bending the knee.", "Push back up slowly."],
     dose: "10 to 15 slides", video: "b00UCkvYgzE", source: "Virginia Sportsmedicine Institute",
-    range: [0, 100], legs: "operated", period: 4,
+    range: [0, 100], legs: "operated", period: 4, sets: 2, reps: 12,
   },
   {
     id: "terminal-knee-extension", name: "Terminal knee extension", goal: "straighten",
     how: ["Loop a band behind the knee, anchored in front of you.", "Start with the knee slightly bent.", "Straighten the knee fully against the band, then ease off."],
     dose: "15 reps, 3 sets", video: "cU1rJjacMFE", source: "ACL reconstruction rehab",
-    range: [0, 30], legs: "operated", period: 3,
+    range: [0, 30], legs: "operated", period: 3, sets: 3, reps: 15,
   },
   {
     id: "mini-squat", name: "Mini squats (to 45°)", goal: "strength",
     how: ["Stand with feet hip-width apart, hands on a counter if needed.", "Bend both knees a little, weight even on both legs.", "Stop well before the knees reach 45°, then stand up."],
     dose: "10 to 15 reps, 3 sets", video: "B4V33-8OH_8", source: "Physiotherapy exercise video",
-    range: [0, 45], legs: "both", period: 3.5,
+    range: [0, 45], legs: "both", period: 3.5, sets: 3, reps: 12,
   },
   {
     id: "wall-squat", name: "Wall squat", goal: "strength",
     how: ["Lean your back on a wall, feet a step forward.", "Slide down into a shallow squat.", "Hold, then slide up."],
     dose: "Hold 10 to 20 seconds, 5 times", video: "hvl44EqSuTw", source: "Physio Logic",
-    range: [0, 60], legs: "both", period: 6,
+    range: [0, 60], legs: "both", period: 6, sets: 5, hold: 15,
   },
   {
     id: "step-up", name: "Step ups", goal: "strength",
     how: ["Stand facing a low step (about 15 cm).", "Step up with the operated leg and straighten it fully.", "Step down slowly with the other leg."],
     dose: "10 reps, 3 sets", video: "2g6G_GpsBoc", source: "Physio Logic",
-    range: [0, 60], legs: "operated", period: 3,
+    range: [0, 60], legs: "operated", period: 3, sets: 3, reps: 10,
   },
   {
     id: "glute-bridge", name: "Glute bridge", goal: "strength",
     how: ["Lie on your back, knees bent, feet flat.", "Squeeze the buttocks and lift the hips.", "Lower slowly."],
     dose: "12 reps, 3 sets", video: "Xgtkb8e6_vk", source: "ACL post-op exercises",
-    range: [70, 90], legs: "both", period: 3,
+    range: [70, 90], legs: "both", period: 3, sets: 3, reps: 12,
   },
   {
     id: "single-leg-balance", name: "Single-leg balance", goal: "balance",
     how: ["Stand on the operated leg, knee soft, near a support.", "Keep the hips level.", "Make it harder on a cushion once it feels easy."],
     dose: "30 seconds, 3 to 5 times", video: "rL5rtGaZ5eU", source: "ACL rehab balance drill",
-    range: [5, 15], legs: "operated", period: 2.5,
+    range: [5, 15], legs: "operated", period: 2.5, sets: 3, hold: 30,
   },
   {
     id: "single-leg-bridge", name: "Single-leg bridge", goal: "balance",
     how: ["Lie on your back, operated knee bent, other leg straight up.", "Push through the heel and lift the hips.", "Keep the hips level and lower slowly."],
     dose: "8 to 10 reps, 3 sets", video: "vHhMo4C0z3s", source: "ACL rehabilitation, phase 3",
-    range: [70, 90], legs: "operated", period: 3,
+    range: [70, 90], legs: "operated", period: 3, sets: 3, reps: 8,
   },
 ];
 

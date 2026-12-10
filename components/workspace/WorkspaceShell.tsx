@@ -339,7 +339,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             </span>
             {patients.length > 1 && (
               <label className="ws-patient-pick">
-                <span className="mono">Patient</span>
+                <span className="ws-avatar" aria-hidden="true">
+                  {(patient?.name ?? "?").split(" ").map((w) => w[0]).slice(0, 2).join("")}
+                </span>
                 <select
                   value={patient?.id ?? ""}
                   onChange={(e) => selectPatient(Number(e.target.value))}
@@ -351,7 +353,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 </select>
               </label>
             )}
-            {sessions.length > 0 && (
+            {/* The day-by-day switcher belongs to the knee-angle (v1) records only. */}
+            {sessions.length > 0 && !hasMovement && (
             <div className="ws-session-switch">
               <button type="button" onClick={() => jump(-1)} disabled={sessions.indexOf(session) === 0} aria-label="Previous session">
                 ‹
@@ -380,12 +383,13 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 count nothing has verified. */}
             <span className="ws-live-dot" aria-hidden="true" />
             <span className="mono">
-              {sessions.length > 0
-                ? `${session.reps} reps, ${session.coverage}% coverage, ${session.date}`
-                : hasMovement
-                  ? `${movementCount} sessions recorded${patient?.name ? ` for ${patient.name}` : ""}`
+              {hasMovement
+                ? `${movementCount} sessions recorded${patient?.name ? ` for ${patient.name}` : ""}`
+                : sessions.length > 0
+                  ? `${session.reps} reps, ${session.coverage}% coverage, ${session.date}`
                   : "No session selected"}
             </span>
+            <Today />
             {liveSessionId != null && (
               /* A stream keeps running when the user leaves the lab; say so
                  and offer the way back rather than stranding it. */
@@ -415,6 +419,15 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       {navOpen && <button className="ws-scrim" onClick={() => setNavOpen(false)} aria-label="Close navigation" />}
     </div>
   );
+}
+
+/** Today's date, drawn after load so server and browser never disagree. */
+function Today() {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    setText(new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }));
+  }, []);
+  return text ? <span className="ws-today">{text}</span> : null;
 }
 
 /** Shared page header so every route opens with who / what / state. */

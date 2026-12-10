@@ -6,9 +6,10 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, Play } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceShell";
 import { tooltipStyle, useChartColors } from "@/components/movement/Charts";
-import { balanceWord } from "@/components/overview/KneeHome";
+import { balanceWord } from "@/lib/balance";
 import type { Recording } from "@/lib/api/replay";
 import { metricsFrom } from "@/lib/exercisePlan";
+import { useCountUp } from "@/lib/useCountUp";
 
 type Side = "LEFT" | "RIGHT";
 
@@ -137,6 +138,7 @@ function Change({ title, from, to, unit, side, note }: {
   title: string; from: number | null; to: number | null; unit: string; side: "l" | "r" | "b"; note?: string;
 }) {
   const d = from != null && to != null ? to - from : null;
+  const shown = useCountUp(to);
   const Icon = d == null || d === 0 ? ArrowRight : d > 0 ? ArrowUpRight : ArrowDownRight;
   return (
     <div className={`pgx-change s-${side}`}>
@@ -144,7 +146,7 @@ function Change({ title, from, to, unit, side, note }: {
       <div className="pgx-vals">
         <span>{from ?? "–"}{from != null ? unit : ""}</span>
         <ArrowRight size={16} aria-hidden="true" />
-        <strong>{to ?? "–"}{to != null ? unit : ""}</strong>
+        <strong>{shown ?? "–"}{shown != null ? unit : ""}</strong>
       </div>
       <span className={`pgx-delta ${d == null ? "" : d >= 0 ? "up" : "down"}`}>
         <Icon size={14} aria-hidden="true" />

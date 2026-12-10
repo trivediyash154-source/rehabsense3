@@ -114,7 +114,7 @@ export function RecoveryJourney({
                     <text x="0" y="-22" className="rj-flyout-title">{exerciseLabels[s.exercise]}</text>
                     <text x="0" y="-6" className="rj-flyout-line">ROM {s.rom}° · LSI {s.symmetry}%</text>
                     <text x="0" y="10" className="rj-flyout-line">{s.reps} reps · coverage {s.coverage}%</text>
-                    <text x="0" y="24" className="rj-flyout-note">{s.confidence.toUpperCase()} CONFIDENCE</text>
+                    <text x="0" y="24" className="rj-flyout-note">{s.confidence.toLowerCase()} confidence</text>
                   </g>
                 )}
                 <foreignObject x="-9" y="-9" width="18" height="18" className="rj-icon">

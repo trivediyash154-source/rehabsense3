@@ -79,11 +79,23 @@ export function TrendTag({ trend, label }: { trend: TrendWord | null | undefined
   );
 }
 
-export function Loading({ what = "data" }: { what?: string }) {
+export function Loading({ what = "data", page = false }: { what?: string; page?: boolean }) {
+  if (!page) {
+    return (
+      <div className="mv-state" aria-live="polite">
+        <LoaderCircle className="spin" size={18} aria-hidden="true" />
+        <span>Loading {what}…</span>
+      </div>
+    );
+  }
+  // A calm placeholder in the shape of a page, so nothing jumps when data lands.
   return (
-    <div className="mv-state" aria-live="polite">
-      <LoaderCircle className="spin" size={18} aria-hidden="true" />
-      <span>Loading {what}…</span>
+    <div className="sk" aria-live="polite" aria-busy="true">
+      <span className="sr-only">Loading {what}…</span>
+      <div className="sk-head"><i className="sk-line w30" /><i className="sk-line w60 tall" /><i className="sk-line w45" /></div>
+      <div className="sk-hero"><i /><i /></div>
+      <div className="sk-row"><i /><i /></div>
+      <p className="sk-note"><LoaderCircle className="spin" size={15} aria-hidden="true" /> Loading {what}…</p>
     </div>
   );
 }

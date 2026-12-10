@@ -221,7 +221,7 @@ function Body({
   return (
     <>
       <WorkspaceHeader
-        eyebrow={`SESSION ${a.session_id} · ${exerciseLabel(a.exercise_type).toUpperCase()}`}
+        eyebrow={`Session ${a.session_id}, ${exerciseLabel(a.exercise_type)}`}
         title={`${exerciseLabel(a.exercise_type)}, ${dateTime(a.started_at)}`}
         lede={`Hardware protocol v2 · ${a.status.toLowerCase()} · calibration ${String(cal?.status ?? a.calibration_state).toLowerCase()} · every panel below is read from what the pipeline stored for this session.`}
         stats={[

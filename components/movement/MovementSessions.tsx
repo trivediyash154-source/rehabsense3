@@ -39,7 +39,7 @@ export function MovementSessions() {
     (exercise === "all" || r.exercise_type === exercise) &&
     (source === "all" || r.provenance === source));
 
-  if (loading && !data) return <Loading what="sessions" />;
+  if (loading && !data) return <Loading what="sessions" page />;
   if (error || !data) return <Failure error={error ?? "No data."} retry={reload} />;
   const synthetic = rows.some((r) => r.provenance === "SYNTHETIC_DEMONSTRATION");
 

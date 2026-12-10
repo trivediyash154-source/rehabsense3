@@ -31,7 +31,7 @@ export default function OverviewPage() {
   const list = useApi(() => replayApi.recordings(null), []);
   const items = pickPatientRecordings(list.data?.items ?? [], patient?.id);
   // Recorded tests with knee data come first: replay, left vs right, trend.
-  if (list.loading && !list.data) return <Loading what="the recorded tests" />;
+  if (list.loading && !list.data) return <Loading what="the recorded tests" page />;
   if (items.length) {
     const own = !patient || items.some((r) => r.patient_id === patient.id);
     const name = own ? items[0].patient_name ?? patient?.name ?? null : null;
@@ -102,7 +102,7 @@ function RecordOverview() {
       {/* Hero row: the body, the signature, the reading. */}
       <div className="ov-hero">
         <section className="ov-body">
-          <span className="eyebrow">CURRENT MOVEMENT · {exerciseLabels[session.exercise].toUpperCase()}</span>
+          <span className="eyebrow">Current movement, {exerciseLabels[session.exercise]}</span>
           <BiomechanicsStage
             state={{
               left: 8 + wave * (session.peakLeft - 8),
@@ -174,7 +174,7 @@ function RecordOverview() {
           constellation lives on Devices, where the hardware path belongs. */}
       <section className="mc-panel">
         <div className="mc-head">
-          <span className="eyebrow">MOVEMENT CORE · {session.label.toUpperCase()}</span>
+          <span className="eyebrow">Movement core, {session.label}</span>
           <h3>Both limbs, at the range this session reached.</h3>
           <p className="fine-print">
             Peak flexion of {session.peakLeft}° on the left and {session.peakRight}° on the right.

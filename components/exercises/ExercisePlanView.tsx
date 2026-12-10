@@ -13,6 +13,7 @@ import { pickPatientRecordings, replayApi, type Recording } from "@/lib/api/repl
 import { recordingTitle, useRecordingMotion } from "@/components/replay/ReplayStudio";
 import { balanceWord } from "@/lib/balance";
 import { StageTrack } from "@/components/viz/StageTrack";
+import { GuidedSession } from "./GuidedSession";
 import { demoMotion, GOAL_LABEL, LIBRARY, metricsFrom, planFrom, type Exercise } from "@/lib/exercisePlan";
 
 const KneeScene = dynamic(() => import("@/components/replay/KneeScene"), { ssr: false, loading: () => <div className="kz-fallback" /> });
@@ -39,7 +40,7 @@ export function ExercisePlanView() {
       {list.loading && !list.data ? (
         <p className="ex-empty">Loading the recorded tests…</p>
       ) : rec ? (
-        <Planned key={rec.id} rec={rec} items={items} onPick={setChosen} />
+        <Planned key={rec.id} rec={rec} items={items} onPick={setChosen} startGuided={params.get("guided") === "1"} patientId={patient?.id ?? null} />
       ) : (
         <>
           <p className="ex-empty">
@@ -53,7 +54,16 @@ export function ExercisePlanView() {
   );
 }
 
-function Planned({ rec, items, onPick }: { rec: Recording; items: Recording[]; onPick: (id: number) => void }) {
+function Planned({ rec, items, onPick, startGuided, patientId }: {
+  rec: Recording; items: Recording[]; onPick: (id: number) => void; startGuided: boolean; patientId: number | null;
+}) {
+  const [guided, setGuided] = useState(startGuided);
+  useEffect(() => {
+    if (!guided) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [guided]);
   const { legs } = useRecordingMotion(rec);
   const plan = useMemo(() => planFrom(metricsFrom(rec, legs)), [rec, legs]);
   const m = plan.metrics;
@@ -97,7 +107,12 @@ function Planned({ rec, items, onPick }: { rec: Recording; items: Recording[]; o
       <div className="ex-main">
         <div className="ex-lists">
           <section className="ex-do">
-            <h2><Check size={18} aria-hidden="true" /> Do these</h2>
+            <div className="ex-do-head">
+              <h2><Check size={18} aria-hidden="true" /> Do these</h2>
+              <button type="button" className="button" onClick={() => setGuided(true)}>
+                <Play size={15} aria-hidden="true" /> Start guided session
+              </button>
+            </div>
             <ol>
               {plan.doList.map(({ exercise, why }) => (
                 <li key={exercise.id}>
@@ -134,6 +149,9 @@ function Planned({ rec, items, onPick }: { rec: Recording; items: Recording[]; o
       </div>
 
       <Library operated={m.operated} selected={selected} onPick={(id) => show(id, true)} />
+      {guided && (
+        <GuidedSession items={plan.doList.map((d) => d.exercise)} operated={m.operated} patientId={patientId} onClose={() => setGuided(false)} />
+      )}
       <p className="ex-foot">
         These suggestions come from the recorded numbers with simple rules. They are not medical advice:
         your physiotherapist decides what you do. Videos play from YouTube and belong to their creators;

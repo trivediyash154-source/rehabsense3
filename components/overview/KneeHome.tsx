@@ -30,7 +30,6 @@ export function KneeHome({ items, patientName, note }: { items: Recording[]; pat
   const rec = items[Math.min(index, items.length - 1)];
   const metrics = useMemo(() => metricsFrom(rec), [rec]);
   const plan = useMemo(() => planFrom(metrics), [metrics]);
-  const pairs = items.filter((r) => r.kind === "PAIR").length;
   const first = patientName?.split(" ")[0];
 
   const pick = (i: number) => {
@@ -44,11 +43,6 @@ export function KneeHome({ items, patientName, note }: { items: Recording[]; pat
         eyebrow="Overview"
         title={first ? `${first}'s knees, test by test` : "Latest knee tests"}
         lede="Replay any recorded test in 3D, see how the two legs compare, and what to work on next."
-        stats={[
-          { label: "Tests recorded", value: String(items.length) },
-          { label: "With both legs", value: String(pairs) },
-          { label: "Balance, this test", value: metrics.lsi != null ? `${metrics.lsi}%` : "–", tone: balanceWord(metrics.lsi).tone === "ok" ? "teal" : "amber" },
-        ]}
       />
 
       {note && <p className="kh2-note">{note}</p>}

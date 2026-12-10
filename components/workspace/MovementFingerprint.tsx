@@ -95,8 +95,8 @@ export function MovementFingerprint({
         })}
       </svg>
       <figcaption className="mono">
-        MOVEMENT FINGERPRINT · {session.label.toUpperCase()}
-        {compare && ` VS ${compare.label.toUpperCase()}`}
+        Movement fingerprint, {session.label}
+        {compare && ` vs ${compare.label}`}
       </figcaption>
     </figure>
   );

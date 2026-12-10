@@ -4,7 +4,7 @@ import { Cpu } from "lucide-react";
 import { movementApi, useApi } from "@/lib/api/movement";
 import { dateTime, num } from "@/lib/movement-format";
 import { Failure, Loading, Panel } from "./Bits";
-import { PROVENANCE_BADGE, ProvenanceBadge, ProvenanceLegend } from "./Provenance";
+import { PROVENANCE_BADGE, ProvenanceLegend } from "./Provenance";
 
 /**
  * Every device the server has seen, with where its data comes from. Demo and
@@ -18,7 +18,7 @@ export function DeviceProvenanceView() {
   return (
     <>
       <Panel eyebrow="Data sources" title="Where a recording can come from"
-        footer="Decided once, at the device handshake, from authentication — never from the data and never from a device name. Only REAL HARDWARE (a registered device with its own key) counts as hardware evidence.">
+        footer="Decided once, when a board connects, from how it signs in: never from the data or the board's name. Only a registered board with its own key counts as hardware evidence.">
         <ProvenanceLegend />
       </Panel>
 
@@ -26,32 +26,31 @@ export function DeviceProvenanceView() {
         {loading && !data ? <Loading what="devices" /> : error ? <Failure error={error} retry={reload} /> : devices.length === 0 ? (
           <p className="mv-empty">No device has connected yet.</p>
         ) : (
-          <ul className="mv-devices">
+          <ul className="dvc">
             {devices.map((d) => {
               const nonPhysical = d.provenance && ["SYNTHETIC_DEMONSTRATION", "PUBLIC_DATASET_REPLAY", "SIMULATED"].includes(d.provenance);
+              const online = d.status === "ONLINE" && !nonPhysical;
+              const recs = Object.values(d.recordings_by_provenance).reduce((a, n) => a + n, 0);
+              const leg = /left/i.test(d.device_id) ? "Left leg" : /right/i.test(d.device_id) ? "Right leg" : null;
               return (
-                <li key={d.id} className={nonPhysical ? "is-virtual" : ""}>
-                  <Cpu size={18} aria-hidden="true" />
-                  <div className="mv-device-copy">
-                    <strong className="mono">{d.device_id}</strong>
-                    <span className="fine-print">
-                      {nonPhysical
-                        ? `${PROVENANCE_BADGE[d.provenance!]?.label.toLowerCase()} source — not a physical ESP32`
-                        : d.verified_hardware ? "registered device" : "unregistered device"}
-                      {" · "}firmware {d.firmware_version ?? "—"} · protocol v{d.protocol_version ?? "—"}
-                      {d.sample_rate_hz ? ` · ${num(d.sample_rate_hz, 0)} Hz` : ""}
-                    </span>
-                    <span className="fine-print">
-                      {d.sensors.length} sensor channels ({d.sensors.map((s) => s.capability.replace(/_/g, " ")).join(", ") || "none declared"})
-                      {Object.keys(d.recordings_by_provenance).length > 0 &&
-                        ` · recordings: ${Object.entries(d.recordings_by_provenance).map(([p, n]) => `${n} ${PROVENANCE_BADGE[p]?.label.toLowerCase() ?? p}`).join(", ")}`}
-                    </span>
+                <li key={d.id} className={`dvc-card ${nonPhysical ? "is-virtual" : "is-real"} ${online ? "is-online" : ""}`}>
+                  <div className="dvc-top">
+                    <span className="dvc-icon"><Cpu size={20} aria-hidden="true" /></span>
+                    <div className="dvc-name">
+                      <strong>{d.device_id}</strong>
+                      <span>{nonPhysical ? `${PROVENANCE_BADGE[d.provenance!]?.label ?? "Virtual"} board` : d.verified_hardware ? "Real ESP32, registered" : "Real ESP32"}{leg ? `, ${leg.toLowerCase()}` : ""}</span>
+                    </div>
+                    <span className={`dvc-state ${online ? "on" : ""}`}><i />{nonPhysical ? "Virtual" : online ? "Online" : "Offline"}</span>
                   </div>
-                  <ProvenanceBadge value={d.provenance} compact />
-                  <span className={`mv-device-state ${d.status === "ONLINE" && !nonPhysical ? "is-online" : ""}`}>
-                    {nonPhysical ? "not a physical device" : d.status.toLowerCase()}
-                    <small>last seen {dateTime(d.last_seen)}</small>
-                  </span>
+                  <dl className="dvc-facts">
+                    <div><dt>Recordings</dt><dd>{recs}</dd></div>
+                    <div><dt>Sensors</dt><dd>{d.sensors.length}</dd></div>
+                    <div><dt>Rate</dt><dd>{d.sample_rate_hz ? `${num(d.sample_rate_hz, 0)} Hz` : "–"}</dd></div>
+                    <div><dt>Firmware</dt><dd>{d.firmware_version ?? "–"}</dd></div>
+                  </dl>
+                  <p className="dvc-foot">
+                    {d.sensors.map((x) => x.capability.replace(/_/g, " ")).join(", ") || "No sensors declared"}. Last seen {dateTime(d.last_seen)}.
+                  </p>
                 </li>
               );
             })}

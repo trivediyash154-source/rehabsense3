@@ -24,12 +24,12 @@ const EXERCISES: ExerciseType[] = [
 ];
 
 const STATUS_COPY: Record<string, string> = {
-  READY: "NOT STARTED",
-  ACTIVE: "ACTIVE",
-  PAUSED: "PAUSED",
-  COMPLETED: "COMPLETED",
-  CANCELLED: "CANCELLED",
-  INTERRUPTED: "INTERRUPTED",
+  READY: "Not started",
+  ACTIVE: "Active",
+  PAUSED: "Paused",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+  INTERRUPTED: "Interrupted",
 };
 
 export function FocusPanel({
@@ -116,7 +116,7 @@ export function FocusPanel({
             ) : (
               <>
                 <strong className="fx-clock tabular">--:--</strong>
-                <span className="fx-of mono">NO TARGET SET</span>
+                <span className="fx-of mono">No target set</span>
               </>
             )}
           </div>

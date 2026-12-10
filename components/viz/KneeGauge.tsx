@@ -1,5 +1,7 @@
 "use client";
 
+import { useCountUp } from "@/lib/useCountUp";
+
 /**
  * A goniometer-style dial for one knee: the track runs from straight (0°)
  * to 150°, the tinted arc shows the deepest bend reached in the test, the
@@ -39,6 +41,7 @@ export function KneeGauge({ side, now, peak, operated, goal = 120 }: {
   const [gx1, gy1] = polar(cx, cy, r - 13, toDial(goal));
   const [gx2, gy2] = polar(cx, cy, r + 13, toDial(goal));
   const ticks = [0, 30, 60, 90, 120, 150];
+  const peakShown = useCountUp(peak == null ? null : Math.round(peak));
   return (
     <figure className={`kg kg-${k}`}>
       <svg viewBox="0 0 200 172" role="img"
@@ -50,8 +53,8 @@ export function KneeGauge({ side, now, peak, operated, goal = 120 }: {
           </linearGradient>
         </defs>
         <path d={arc(cx, cy, r, START, START + SWEEP)} className="kg-track" />
-        {peak != null && peak > 0 && (
-          <path d={arc(cx, cy, r, START, toDial(peak))} className="kg-fill" stroke={`url(#kg-grad-${k})`} />
+        {peakShown != null && peakShown > 0 && (
+          <path d={arc(cx, cy, r, START, toDial(peakShown))} className="kg-fill" stroke={`url(#kg-grad-${k})`} />
         )}
         {ticks.map((t) => {
           const [x1, y1] = polar(cx, cy, r + 14, toDial(t));
@@ -77,7 +80,7 @@ export function KneeGauge({ side, now, peak, operated, goal = 120 }: {
       </svg>
       <figcaption>
         <span className="kg-name">{side === "LEFT" ? "Left knee" : "Right knee"}{operated && <em>operated</em>}</span>
-        <span className="kg-peak"><strong>{peak == null ? "–" : `${Math.round(peak)}°`}</strong> deepest</span>
+        <span className="kg-peak"><strong>{peakShown == null ? "–" : `${peakShown}°`}</strong> deepest</span>
       </figcaption>
     </figure>
   );
@@ -87,7 +90,8 @@ export function KneeGauge({ side, now, peak, operated, goal = 120 }: {
 export function BalanceRing({ lsi, word, tone }: { lsi: number | null; word: string; tone: string }) {
   const r = 34;
   const c = 2 * Math.PI * r;
-  const pct = lsi == null ? 0 : Math.max(0, Math.min(100, lsi));
+  const shown = useCountUp(lsi);
+  const pct = shown == null ? 0 : Math.max(0, Math.min(100, shown));
   return (
     <div className={`br tone-${tone}`}>
       <svg viewBox="0 0 88 88" aria-hidden="true">
@@ -96,7 +100,7 @@ export function BalanceRing({ lsi, word, tone }: { lsi: number | null; word: str
         <circle cx="44" cy="44" r={r} className="br-goal" strokeDasharray={`1.5 ${c}`} strokeDashoffset={-(0.9 * c)} transform="rotate(-90 44 44)" />
       </svg>
       <div className="br-copy">
-        <strong>{lsi == null ? "–" : `${lsi}%`}</strong>
+        <strong>{shown == null ? "–" : `${shown}%`}</strong>
         <span>Balance: {word.toLowerCase()}</span>
         <small>Operated knee&apos;s range against the other. 90% is the usual goal.</small>
       </div>
