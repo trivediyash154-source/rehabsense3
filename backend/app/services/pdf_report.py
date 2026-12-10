@@ -341,6 +341,11 @@ def render_movement_report(payload: dict, *, report_id: int | None = None) -> by
         doc.text(MARGIN, y, "Clinician notes", size=9.5, font="F2", color=INK)
         y = doc.paragraph(MARGIN, y + 13, notes, width=content_w, size=8.4, color=INK)
 
+    # Two-leg recordings: left vs right knee
+    two_leg = payload.get("two_leg") or []
+    if two_leg:
+        y = _two_leg_page(doc, payload, two_leg, content_w)
+
     # Disclaimers
     y += 10
     lines = []
@@ -356,3 +361,58 @@ def render_movement_report(payload: dict, *, report_id: int | None = None) -> by
         doc.text(MARGIN + 12, yy, line, size=9, font="F2", color=AMBER_INK)
         yy += 12.5
     return doc.render()
+
+
+def _two_leg_page(doc: PdfDocument, payload: dict, items: list[dict], content_w: float) -> float:
+    """One page: every two-leg recording, left vs right knee, with the LSI."""
+    H = doc.height
+    operated = ((payload.get("patient") or {}).get("operated_leg") or "").title() or "?"
+    doc.add_page()
+    y = 52.0
+    doc.text(MARGIN, y, "Two-leg recordings: left vs right knee", size=13, font="F2", color=INK)
+    doc.text(MARGIN, y + 16, f"One sensor module per leg (shank + thigh IMU). Operated leg: {operated}. "
+             "LSI = operated leg / other leg x 100; 90% is the usual reference.", size=8.4, color=MUTED)
+    cols = [("Date", 70, "left"), ("Reps L/R", 56, "right"), ("ROM mean L/R", 90, "right"),
+            ("Peak L/R", 76, "right"), ("Asym.", 44, "right"), ("LSI", 40, "right"), ("Source", 0, "left")]
+    used = sum(c[1] for c in cols)
+    cols[-1] = (cols[-1][0], content_w - used, "left")
+    y += 38
+    doc.rect(MARGIN, y - 10, content_w, 15, fill="#eef2f6")
+    cx = MARGIN + 4
+    for name, width, align in cols:
+        doc.text(cx + (width - 8 if align == "right" else 0), y, name, size=7.4, font="F2", color=MUTED,
+                 align=align)
+        cx += width
+    y += 14
+
+    def pair(m: dict | None, digits: int = 0, suffix: str = "") -> str:
+        if not m:
+            return "-"
+        return f"{_f(m.get('left'), digits, suffix)} / {_f(m.get('right'), digits, suffix)}"
+
+    for idx, item in enumerate(items):
+        if y > H - 90:
+            doc.add_page()
+            y = 52.0
+        if idx % 2 == 1:
+            doc.rect(MARGIN, y - 9.5, content_w, 13.2, fill="#f8fafc")
+        m = item.get("metrics") or {}
+        rom = m.get("rom_deg_mean") or {}
+        values = [_date(item.get("started_at"), "%d %b %H:%M"), pair(m.get("repetitions")),
+                  pair(rom, 0, " deg"), pair(m.get("peak_flexion_deg"), 0, " deg"),
+                  _f(rom.get("asymmetry_pct"), 0, "%"), _f(rom.get("lsi_pct"), 0, "%"),
+                  "Real ESP32" if item.get("mode") in ("UNVERIFIED", "LIVE")
+                  else (item.get("mode") or "-").title()]
+        cx = MARGIN + 4
+        for (name, width, align), value in zip(cols, values):
+            doc.text(cx + (width - 8 if align == "right" else 0), y, value, size=8, color=INK, align=align)
+            cx += width
+        y += 13.2
+    latest = items[-1]
+    y += 12
+    y = doc.paragraph(MARGIN, y, f"Latest recording: {latest.get('verdict', '')}", width=content_w,
+                      size=8.8, color=INK)
+    y = doc.paragraph(MARGIN, y + 2, "Knee angles come from two IMUs per leg, relative to each leg's own "
+                      "standing calibration. Not validated against a goniometer; not a clinical measurement.",
+                      width=content_w, size=8, color=MUTED)
+    return y

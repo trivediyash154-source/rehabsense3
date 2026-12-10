@@ -49,11 +49,11 @@ const MODE_STATE: Record<SceneMode, ModeState> = {
 
 /* Palettes are authored per theme, never derived by inverting the other. */
 const DARK_PALETTES: Record<SceneMode, string[]> = {
-  hero:     ["#38e8ff", "#7cb0ff", "#a98cff", "#e26fd3"],
+  hero:     ["#5b93ff", "#7d86ff", "#b088ff", "#ff63ad"],
   gap:      ["#4d6a92", "#5b7fae", "#7d7bb8", "#4a6f8f"],
-  flow:     ["#38e8ff", "#38e0b5", "#5aa0ff", "#8ce4ff"],
-  features: ["#4ad8ff", "#5f9dff", "#9b8cff", "#38e0b5"],
-  score:    ["#38e0b5", "#a98cff", "#e6b169", "#38e8ff"],
+  flow:     ["#5b93ff", "#b9f25c", "#7d86ff", "#9cc0ff"],
+  features: ["#4ad8ff", "#5f9dff", "#9b8cff", "#b9f25c"],
+  score:    ["#b9f25c", "#b088ff", "#ffc457", "#5b93ff"],
   contact:  ["#ff9f8e", "#b79aff", "#54d8c2", "#f0c07f"],
 };
 
@@ -263,8 +263,8 @@ function Ribbon({
       uSpeed: { value: 1 },
       uLimb: { value: isLimb ? (index === 0 ? -1 : 1) : 0 },
       uGlow: { value: 1 },
-      uColor: { value: new THREE.Color("#38e8ff") },
-      uAccent: { value: new THREE.Color("#a98cff") },
+      uColor: { value: new THREE.Color("#5b93ff") },
+      uAccent: { value: new THREE.Color("#b088ff") },
     }),
     [index, isLimb],
   );
@@ -365,7 +365,7 @@ function Ribbon({
           <mesh key={i}>
             <sphereGeometry args={[isLimb ? 0.032 : 0.018, 8, 8]} />
             <meshBasicMaterial
-              color={index % 2 ? "#a98cff" : "#38e8ff"}
+              color={index % 2 ? "#b088ff" : "#5b93ff"}
               transparent
               opacity={0.7}
               toneMapped={false}
@@ -483,7 +483,7 @@ function SensorModule({
       {/* status LED bar */}
       <mesh position={[0, 0.24, 0.15]}>
         <boxGeometry args={[0.2, 0.022, 0.02]} />
-        <meshStandardMaterial ref={led} color="#38e8ff" emissive="#38e8ff" emissiveIntensity={2} toneMapped={false} />
+        <meshStandardMaterial ref={led} color="#5b93ff" emissive="#5b93ff" emissiveIntensity={2} toneMapped={false} />
       </mesh>
       {/* IMU aperture */}
       <mesh position={[0, -0.13, 0.15]}>
@@ -493,7 +493,7 @@ function SensorModule({
       {/* focus halo */}
       <mesh ref={halo} position={[0, 0, 0.16]} scale={0.001}>
         <ringGeometry args={[0.33, 0.42, 40]} />
-        <meshBasicMaterial color="#38e8ff" transparent opacity={0} depthWrite={false} />
+        <meshBasicMaterial color="#5b93ff" transparent opacity={0} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -679,7 +679,7 @@ function Product({ tier, theme, mode }: { tier: Tier; theme: Theme; mode: SceneM
       {/* ---- bilateral link pulse ---- */}
       <mesh ref={beam} position={[0.02, 0.4, 0.42]}>
         <sphereGeometry args={[0.045, 10, 10]} />
-        <meshBasicMaterial color="#38e8ff" transparent opacity={0.2} toneMapped={false} depthWrite={false} />
+        <meshBasicMaterial color="#5b93ff" transparent opacity={0.2} toneMapped={false} depthWrite={false} />
       </mesh>
 
       {/* ---- explainable recovery ring ---- */}
@@ -687,15 +687,15 @@ function Product({ tier, theme, mode }: { tier: Tier; theme: Theme; mode: SceneM
         <torusGeometry args={[0.82, 0.014, 8, 96, Math.PI * 1.72]} />
         <meshStandardMaterial
           ref={ringMaterial}
-          color="#38e8ff"
-          emissive="#38e8ff"
+          color="#5b93ff"
+          emissive="#5b93ff"
           emissiveIntensity={2}
           toneMapped={false}
         />
       </mesh>
       <mesh rotation={[-0.62, 0.78, 0.58]}>
         <torusGeometry args={[1.05, 0.007, 6, 80, Math.PI * 1.25]} />
-        <meshBasicMaterial color="#a98cff" transparent opacity={theme === "dark" ? 0.65 : 0.4} />
+        <meshBasicMaterial color="#b088ff" transparent opacity={theme === "dark" ? 0.65 : 0.4} />
       </mesh>
     </group>
   );
@@ -719,14 +719,14 @@ function SceneContent({ theme, tier, mode, showProduct }: Omit<Props, "running" 
       <fog attach="fog" args={[theme === "dark" ? "#04070f" : "#eef4fa", 10, 26]} />
       <ambientLight intensity={theme === "dark" ? 0.75 : 2.1} />
       <directionalLight position={[3, 5, 6]} intensity={theme === "dark" ? 2.8 : 3.4} color="#bfe8ff" />
-      <pointLight position={[4, -1.5, 2]} intensity={theme === "dark" ? 14 : 6} color="#38e8ff" distance={10} />
-      <pointLight position={[0.5, 2.5, -2]} intensity={theme === "dark" ? 11 : 5} color="#a98cff" distance={9} />
+      <pointLight position={[4, -1.5, 2]} intensity={theme === "dark" ? 14 : 6} color="#5b93ff" distance={10} />
+      <pointLight position={[0.5, 2.5, -2]} intensity={theme === "dark" ? 11 : 5} color="#b088ff" distance={9} />
 
       {tier === "high" && (
         <Environment resolution={96}>
           <Lightformer intensity={theme === "dark" ? 1.6 : 3} position={[0, 4, 3]} scale={[8, 2, 1]} color="#dcefff" />
-          <Lightformer intensity={theme === "dark" ? 1.1 : 2} position={[-4, 0, 3]} scale={[2, 8, 1]} color="#5aa0ff" />
-          <Lightformer intensity={theme === "dark" ? 0.8 : 1.6} position={[4, -2, 2]} scale={[3, 4, 1]} color="#a98cff" />
+          <Lightformer intensity={theme === "dark" ? 1.1 : 2} position={[-4, 0, 3]} scale={[2, 8, 1]} color="#7d86ff" />
+          <Lightformer intensity={theme === "dark" ? 0.8 : 1.6} position={[4, -2, 2]} scale={[3, 4, 1]} color="#b088ff" />
         </Environment>
       )}
 

@@ -291,3 +291,104 @@ async def pair_comparison(db: DbSession, session: SessionModel) -> dict | None:
         "computed_at": datetime.now(timezone.utc).isoformat(),
     })
     return out
+
+
+# ---------------------------------------------------------------------- #
+# Replayable recordings and two-leg history
+# ---------------------------------------------------------------------- #
+
+MIN_TRACE_ROWS = 20
+
+
+def _leg_entry(session: SessionModel, trace_rows: int, leg: str) -> dict:
+    knee = (session.summary or {}).get("knee") or {}
+    return {
+        "leg": leg,
+        "session_id": session.id,
+        "trace_rows": trace_rows,
+        "duration_s": (session.summary or {}).get("duration_s") or session.duration_s,
+        "repetitions": knee.get("repetitions"),
+        "rom_deg_mean": knee.get("rom_deg_mean"),
+        "peak_flexion_deg": knee.get("peak_flexion_deg_session", knee.get("peak_flexion_deg_max")),
+        "knee_available": bool(knee.get("available")),
+    }
+
+
+def recordings(db: DbSession, *, patient_ids: list[int] | None, patient_id: int | None = None,
+               limit: int = 60) -> list[dict]:
+    """Ended recordings that carry a knee-angle trace, newest first.
+
+    A two-leg recording is one item with both legs; a one-board KNEE session
+    is an item with one leg. Only sessions whose stored trace has a knee
+    angle are listed: the 3D replay draws thigh and shin from those angles,
+    and nothing is invented for sessions recorded without them.
+    """
+    from app.db.models.sensing import SessionTrace
+
+    q = (select(SessionModel, SessionTrace)
+         .join(SessionTrace, SessionTrace.session_id == SessionModel.id)
+         .where(SessionModel.status != SessionStatus.ACTIVE))
+    if patient_ids is not None:
+        q = q.where(SessionModel.patient_id.in_(patient_ids or [-1]))
+    if patient_id is not None:
+        q = q.where(SessionModel.patient_id == patient_id)
+    rows = db.execute(q.order_by(SessionModel.started_at.desc(), SessionModel.id.desc())
+                      .limit(limit * 2)).all()
+    by_id: dict[int, tuple] = {}
+    for s, t in rows:
+        cols = t.columns or []
+        n = len(t.rows or [])
+        if "knee_deg" in cols and n >= MIN_TRACE_ROWS:
+            by_id[s.id] = (s, n)
+    items, seen = [], set()
+    for sid, (s, n) in by_id.items():
+        if sid in seen:
+            continue
+        seen.add(sid)
+        legs = [_leg_entry(s, n, s.leg or (s.summary or {}).get("knee", {}).get("leg") or "LEFT")]
+        other = by_id.get(s.pair_session_id) if s.pair_session_id else None
+        if other is not None:
+            seen.add(other[0].id)
+            legs.append(_leg_entry(other[0], other[1], other[0].leg or "RIGHT"))
+        legs.sort(key=lambda g: 0 if g["leg"] == "LEFT" else 1)
+        patient = s.patient
+        items.append({
+            "id": legs[0]["session_id"],
+            "kind": "PAIR" if len(legs) == 2 else "SINGLE",
+            "started_at": s.started_at.isoformat() if s.started_at else None,
+            "exercise_type": s.exercise_type.value,
+            "mode": s.mode.value if s.mode else None,
+            "patient_id": s.patient_id,
+            "patient_name": patient.name if patient else None,
+            "operated_leg": patient.operated_leg.value if patient else None,
+            "legs": legs,
+        })
+        if len(items) >= limit:
+            break
+    return items
+
+
+def two_leg_history(db: DbSession, patient) -> list[dict]:
+    """Every ended two-leg recording of a patient with its comparison, oldest first."""
+    q = (select(SessionModel)
+         .where(SessionModel.patient_id == patient.id, SessionModel.leg == "LEFT",
+                SessionModel.pair_session_id.is_not(None),
+                SessionModel.status != SessionStatus.ACTIVE)
+         .order_by(SessionModel.started_at))
+    out = []
+    for left_s in db.execute(q).scalars():
+        right_s = db.get(SessionModel, left_s.pair_session_id)
+        if right_s is None or right_s.status is SessionStatus.ACTIVE:
+            continue
+        left, right = _stored_metrics(db, "LEFT", left_s), _stored_metrics(db, "RIGHT", right_s)
+        if not (left["knee_available"] or right["knee_available"]):
+            continue
+        cmp = compare_metrics(left, right, patient.operated_leg.value)
+        out.append({
+            "left_session_id": left_s.id, "right_session_id": right_s.id,
+            "started_at": left_s.started_at.isoformat() if left_s.started_at else None,
+            "mode": left_s.mode.value if left_s.mode else None,
+            "verdict": cmp["verdict"], "both_ready": cmp["both_ready"],
+            "metrics": {m["key"]: m for m in cmp["metrics"]},
+        })
+    return out

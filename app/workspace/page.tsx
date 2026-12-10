@@ -20,6 +20,7 @@ import { useData } from "@/lib/api/DataProvider";
 import { useSessionDetail } from "@/lib/api/useSessionDetail";
 import { MovementOverview } from "@/components/movement/MovementOverview";
 import { PatientMovementView } from "@/components/movement/PatientMovementView";
+import { LatestHero } from "@/components/replay/LatestHero";
 
 export default function OverviewPage() {
   const { hasMovement, patient } = useData();
@@ -27,9 +28,19 @@ export default function OverviewPage() {
   // Hardware-v2 records have their own indicators (movement quality,
   // asymmetry, activity); the knee-angle overview below is for v1 sessions.
   if (hasMovement) {
-    return role === "physio" ? <MovementOverview /> : patient ? <PatientMovementView patientId={patient.id} variant="detail" /> : null;
+    return (
+      <>
+        <LatestHero />
+        {role === "physio" ? <MovementOverview /> : patient ? <PatientMovementView patientId={patient.id} variant="detail" /> : null}
+      </>
+    );
   }
-  return <RecordOverview />;
+  return (
+    <>
+      <LatestHero />
+      <RecordOverview />
+    </>
+  );
 }
 
 function RecordOverview() {

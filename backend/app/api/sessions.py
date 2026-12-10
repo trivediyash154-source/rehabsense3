@@ -25,6 +25,7 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DbDep
 from app.core.config import get_settings
 from app.core.exceptions import Conflict, Forbidden, SessionNotFound
+from app.core.logging import get_logger
 from app.db.models.session import (
     ExerciseType,
     MetricSnapshot,
@@ -51,6 +52,8 @@ from app.services import (
 )
 from app.services.hw_registry import hw_registry
 from app.services.live_registry import registry
+
+logger = get_logger("rehabsense.sessions")
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -114,6 +117,16 @@ def create_session_pair(payload: SessionPairCreate, user: CurrentUser, db: DbDep
     db.refresh(right)
     return SessionPairPublic(left=SessionPublic.model_validate(left),
                              right=SessionPublic.model_validate(right))
+
+
+@router.get("/recordings")
+def session_recordings(user: CurrentUser, db: DbDep, patient_id: int | None = Query(default=None),
+                       limit: int = Query(default=60, ge=1, le=200)):
+    """Ended recordings with a stored knee-angle trace (for the 3D replay), newest first."""
+    allowed = authz.visible_patient_ids(db, user)
+    if patient_id is not None:
+        authz.get_patient_or_403(db, user, patient_id)
+    return {"items": pair_service.recordings(db, patient_ids=allowed, patient_id=patient_id, limit=limit)}
 
 
 @router.get("/{session_id}/pair-comparison")
@@ -249,7 +262,24 @@ async def end_session(session_id: int, payload: SessionEnd, user: CurrentUser, d
     db.refresh(session)
     await registry.close(session_id)
     await hw_registry.close(session_id)
+    _report_after_pair(db, user, session)
     return _detail(db, user, session)
+
+
+def _report_after_pair(db, user, session) -> None:
+    """When the second leg of a two-leg recording ends, generate the patient's
+    report so the Reports page has the new recording without another click."""
+    pair = pair_service.pair_of(db, session)
+    if pair is None or any(s.status is SessionStatus.ACTIVE for s in pair):
+        return
+    try:
+        report_service.ensure_movement_report(
+            db, session.patient, actor=user,
+            idempotency_key=f"two-leg-{pair[0].id}-{pair[1].id}")
+        db.commit()
+    except Exception:  # noqa: BLE001 - ending the session must not fail because of the report
+        db.rollback()
+        logger.exception("two-leg report generation failed", extra={"session_id": session.id})
 
 
 @router.get("/{session_id}/metrics", response_model=list[MetricSnapshotPublic])

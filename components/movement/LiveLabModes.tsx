@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Cpu, Pause, Play, Radio, RotateCcw, Wifi } from "lucide-react";
+import { Box, Cpu, Pause, Play, Radio, RotateCcw, Wifi } from "lucide-react";
+import { ReplayStudio } from "@/components/replay/ReplayStudio";
 import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
 import { movementApi, useApi, type SessionAnalysis, type SessionTrace } from "@/lib/api/movement";
 import { activityLabel, dateTime, exerciseLabel, num } from "@/lib/movement-format";
@@ -12,16 +13,19 @@ import { useChartColors } from "./Charts";
 import { ProvenanceBadge } from "./Provenance";
 import { forceColumn, forceLabel } from "./SessionAnalysisView";
 
-type Mode = "replay" | "device" | "v1";
+type Mode = "3d" | "replay" | "device" | "v1";
 type Summary = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** The three ways the lab can be fed, kept visibly apart. */
 export function LiveLabModes({ legacy }: { legacy: React.ReactNode }) {
   const params = useSearchParams();
-  const [mode, setMode] = useState<Mode>((params.get("mode") as Mode) || "replay");
+  const [mode, setMode] = useState<Mode>((params.get("mode") as Mode) || "3d");
   return (
     <>
       <div className="mv-tabs" role="tablist" aria-label="Live lab source">
+        <button type="button" role="tab" aria-selected={mode === "3d"} onClick={() => setMode("3d")}>
+          <Box size={14} aria-hidden="true" /> 3D replay of your tests
+        </button>
         <button type="button" role="tab" aria-selected={mode === "replay"} onClick={() => setMode("replay")}>
           <Play size={14} aria-hidden="true" /> Synthetic live replay
         </button>
@@ -32,6 +36,7 @@ export function LiveLabModes({ legacy }: { legacy: React.ReactNode }) {
           <Radio size={14} aria-hidden="true" /> Two-node simulator (v1)
         </button>
       </div>
+      {mode === "3d" && <ReplayStudio />}
       {mode === "replay" && <SyntheticReplay initial={Number(params.get("session")) || null} />}
       {mode === "device" && <RealDevice />}
       {mode === "v1" && legacy}

@@ -26,14 +26,16 @@ export function useChartColors() {
     () =>
       theme === "light"
         ? {
-            cyan: "#00718f", teal: "#00806e", violet: "#5b3fc4", amber: "#9a5c1f", coral: "#b0443c",
-            blue: "#2358d6", magenta: "#a3308f", tick: "#5a6a80", grid: "#dbe5ef", ink: "#0a1628",
-            series: ["#00806e", "#5b3fc4", "#2358d6", "#9a5c1f", "#a3308f", "#00718f"],
+            cyan: "#2350ff", teal: "#3b7a00", violet: "#7432ee", amber: "#a85f00", coral: "#d9135f",
+            blue: "#3a3fe0", magenta: "#c018b2", tick: "#586291", grid: "#d3dcef", ink: "#0d1433",
+            left: "#2350ff", right: "#e8166b",
+            series: ["#2350ff", "#e8166b", "#3b7a00", "#7432ee", "#a85f00", "#c018b2"],
           }
         : {
-            cyan: "#38e8ff", teal: "#3fe0bb", violet: "#b49aff", amber: "#ecb87d", coral: "#ff9d92",
-            blue: "#6aa4ff", magenta: "#e881d6", tick: "#93a3bd", grid: "rgba(163,190,232,0.22)", ink: "#f4f8ff",
-            series: ["#3fe0bb", "#b49aff", "#6aa4ff", "#ecb87d", "#e881d6", "#38e8ff"],
+            cyan: "#5b93ff", teal: "#b9f25c", violet: "#b088ff", amber: "#ffc457", coral: "#ff63ad",
+            blue: "#7d86ff", magenta: "#ff59dd", tick: "#a3abda", grid: "rgba(164,174,255,0.2)", ink: "#f3f5ff",
+            left: "#5b93ff", right: "#ff63ad",
+            series: ["#5b93ff", "#ff63ad", "#b9f25c", "#b088ff", "#ffc457", "#ff59dd"],
           },
     [theme],
   );

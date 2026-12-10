@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceShell";
+import { RecordedTests } from "@/components/replay/RecordedTests";
 import { movementApi, useApi } from "@/lib/api/movement";
 import { activityLabel, clock, dateTime, exerciseLabel, num } from "@/lib/movement-format";
 import { Failure, Loading, Panel } from "./Bits";
@@ -46,6 +47,7 @@ export function MovementSessions() {
         ]}
       />
       <ResearchNote synthetic={synthetic} />
+      <RecordedTests />
       <Panel
         eyebrow="FILTER"
         title={`${shown.length} session${shown.length === 1 ? "" : "s"}`}

@@ -11,11 +11,17 @@ import {
 import { useData } from "@/lib/api/DataProvider";
 import { useReplay } from "@/lib/api/useReplay";
 import { MovementSessions } from "@/components/movement/MovementSessions";
+import { RecordedTests } from "@/components/replay/RecordedTests";
 
 export default function SessionsPage() {
   const { hasMovement } = useData();
   // Hardware-v2 sessions: the table of every session, each opening its replay.
-  return hasMovement ? <MovementSessions /> : <KneeAngleSessions />;
+  return hasMovement ? <MovementSessions /> : (
+    <>
+      <RecordedTests />
+      <KneeAngleSessions />
+    </>
+  );
 }
 
 function KneeAngleSessions() {

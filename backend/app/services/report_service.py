@@ -257,6 +257,8 @@ def build_movement_report(db: DbSession, patient, *, include_clinical: bool) -> 
         },
         "validation": {"rehabsense_hardware": "NOT_VALIDATED", "clinical": "NOT_VALIDATED"},
         "responsible_use": RESPONSIBLE_USE,
+        # Two one-leg modules, one per leg: left vs right knee per recording.
+        "two_leg": _two_leg(db, patient),
     }
     if include_clinical:
         from sqlalchemy import select as _select
@@ -273,6 +275,15 @@ def build_movement_report(db: DbSession, patient, *, include_clinical: bool) -> 
                                               "trajectory", "generation_timestamp")},
         }
     return report
+
+
+def _two_leg(db: DbSession, patient) -> list[dict]:
+    from app.services import pair_service
+
+    try:
+        return pair_service.two_leg_history(db, patient)
+    except Exception:  # noqa: BLE001 - a report must still render without this section
+        return []
 
 
 def ensure_movement_report(db: DbSession, patient, *, actor, idempotency_key: str):

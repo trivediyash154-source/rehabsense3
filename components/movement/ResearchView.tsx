@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceShell";
 import { movementApi, useApi, type Research } from "@/lib/api/movement";
 import { activityLabel, compact, exerciseLabel, num, signed } from "@/lib/movement-format";
-import { Failure, Kpi, KpiGrid, Loading, Panel, StatusChip, TrendTag } from "./Bits";
+import { Failure, Loading, Panel, StatusChip, TrendTag } from "./Bits";
 import { DistributionBars, Histogram, QualityScatter, tooltipStyle, useChartColors } from "./Charts";
 import { PROVENANCE_BADGE, ProvenanceBadge, ResearchNote } from "./Provenance";
 
@@ -63,15 +63,15 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
       />
       <ResearchNote synthetic={synthetic} />
 
-      <Panel eyebrow="DATASET SUMMARY" title="What is stored, and where it came from">
-        <KpiGrid>
-          <Kpi label="SESSIONS" value={r.dataset.sessions} sub={Object.entries(r.dataset.sessions_by_provenance).map(([p, n]) => `${n} ${(PROVENANCE_BADGE[p]?.label ?? p).toLowerCase()}`).join(" · ")} />
-          <Kpi label="RECORDS" value={r.dataset.patients} sub={Object.entries(r.dataset.records_by_provenance).map(([p, n]) => `${n} ${p === "REAL_RECORD" ? "recorded" : (PROVENANCE_BADGE[p]?.label ?? p).toLowerCase()}`).join(" · ")} tone="violet" />
-          <Kpi label="SAMPLES" value={compact(r.dataset.samples)} sub={`${compact(r.dataset.chunks)} stored raw-sample chunks (13 channels)`} tone="blue" />
-          <Kpi label="ACTIVITIES" value={r.dataset.activities.length} sub={r.dataset.activities.map(activityLabel).join(", ")} tone="teal" />
-          <Kpi label="EXERCISES" value={Object.keys(r.dataset.exercises).length} sub={Object.entries(r.dataset.exercises).map(([e, n]) => `${exerciseLabel(e)} ${n}`).join(" · ")} tone="cyan" />
-          <Kpi label="MODEL VERSIONS" value={r.dataset.model_versions.length} sub={r.dataset.model_versions.join(", ") || "none"} tone="muted" />
-        </KpiGrid>
+      <Story>
+      <Chapter index={0} lede="Every session the pipeline stored, where it came from, and how many raw readings it holds.">
+        <Flow steps={[
+          { value: String(r.dataset.patients), label: "records", sub: Object.entries(r.dataset.records_by_provenance).map(([p, n]) => `${n} ${p === "REAL_RECORD" ? "recorded" : (PROVENANCE_BADGE[p]?.label ?? p).toLowerCase()}`).join(", ") },
+          { value: String(r.dataset.sessions), label: "sessions", sub: Object.entries(r.dataset.exercises).map(([e, n]) => `${exerciseLabel(e)} ${n}`).join(", ") },
+          { value: compact(r.dataset.samples), label: "sensor readings", sub: `${compact(r.dataset.chunks)} stored chunks` },
+          { value: compact(r.model.total), label: "model windows", sub: r.dataset.model_versions.join(", ") || "no model yet" },
+          { value: String(r.dataset.physical_sessions), label: "from real hardware", sub: r.dataset.activities.map(activityLabel).join(", ") },
+        ]} />
         <ul className="mv-bars mv-gap">
           {Object.entries(r.dataset.sessions_by_provenance).map(([p, n]) => (
             <li key={p}>
@@ -81,8 +81,9 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
             </li>
           ))}
         </ul>
-      </Panel>
+      </Chapter>
 
+      <Chapter index={1} lede="Each two-second window gets an activity guess and a confidence. Where a public dataset was replayed, its labels check the guesses.">
       <div className="mv-grid-2">
         <Panel eyebrow="MODEL ANALYTICS" title={`${compact(r.model.total)} inference windows`}
           footer={r.model.note}>
@@ -130,7 +131,9 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
           </div>
         ) : <p className="mv-empty">Replay public recordings with the seed script to populate this check.</p>}
       </Panel>
+      </Chapter>
 
+      <Chapter index={2} lede="Movement quality, left vs right differences and timing, across every stored session.">
       <div className="mv-grid-2">
         <Panel eyebrow="MOVEMENT ANALYTICS" title={`Mean MQI ${num(r.movement.mean_mqi)} · mean asymmetry ${num(r.movement.mean_asymmetry_pct, 1, "%")}`}>
           <span className="eyebrow">MQI DISTRIBUTION (SESSIONS)</span>
@@ -176,6 +179,9 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
         </Panel>
       </div>
 
+      </Chapter>
+
+      <Chapter index={3} lede="One line per patient record: movement quality by day of the programme.">
       <Panel eyebrow="LONGITUDINAL ANALYSIS" title="Trajectories by programme day"
         footer={`Mean adherence ${num(r.longitudinal.mean_adherence_pct, 0, "%")}. Trajectory classes: ${Object.entries(r.longitudinal.trajectories).map(([k, n]) => `${n} ${k}`).join(", ")}.`}>
         <div className="mv-chart" style={{ height: 280 }}>
@@ -217,6 +223,9 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
         </div>
       </Panel>
 
+      </Chapter>
+
+      <Chapter index={4} lede="Read straight from the deployed models and registered devices, never typed in by hand.">
       <Panel eyebrow="VALIDATION STATUS" title="What has and has not been shown"
         footer="Computed from the deployed model bundles and registered-device data — never asserted. Public-dataset performance is not RehabSense hardware performance.">
         <dl className="mv-facts mv-validation">
@@ -227,6 +236,81 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
           <div><dt>Clinical validation</dt><dd className="is-no">{String(block?.CLINICAL_VALIDATION ?? "NO")}</dd></div>
         </dl>
       </Panel>
+      </Chapter>
+      </Story>
     </>
+  );
+}
+
+
+const CHAPTERS = [
+  { id: "rs-data", title: "From sensor to stored signal" },
+  { id: "rs-model", title: "What the model saw" },
+  { id: "rs-movement", title: "How people moved" },
+  { id: "rs-time", title: "Over the weeks" },
+  { id: "rs-proof", title: "What is proven, and what is not" },
+] as const;
+
+/** The research page reads as one pipeline, stage by stage; the rail tracks where you are. */
+function Story({ children }: { children: React.ReactNode }) {
+  const [active, setActive] = useState<string>(CHAPTERS[0].id);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const els = Array.from(root.current?.querySelectorAll<HTMLElement>(".rs-chapter") ?? []);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          e.target.classList.add("is-in");
+          if (e.intersectionRatio > 0.15) setActive(e.target.id);
+        }
+      }
+    }, { rootMargin: "-20% 0px -45% 0px", threshold: [0, 0.15, 0.4] });
+    els.forEach((el) => { if (reduce) el.classList.add("is-in"); io.observe(el); });
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div className="rs-story" ref={root}>
+      <nav className="rs-rail" aria-label="Research chapters">
+        <ol>
+          {CHAPTERS.map((c, i) => (
+            <li key={c.id} className={active === c.id ? "is-active" : ""}>
+              <a href={`#${c.id}`}><span className="rs-rail-n">{i + 1}</span>{c.title}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div className="rs-chapters">{children}</div>
+    </div>
+  );
+}
+
+function Chapter({ index, lede, children }: { index: number; lede: string; children: React.ReactNode }) {
+  const c = CHAPTERS[index];
+  return (
+    <section id={c.id} className="rs-chapter">
+      <header className="rs-ch-head">
+        <span className="rs-ch-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+        <div>
+          <h2>{c.title}</h2>
+          <p>{lede}</p>
+        </div>
+      </header>
+      <div className="rs-ch-body">{children}</div>
+    </section>
+  );
+}
+
+function Flow({ steps }: { steps: { value: string; label: string; sub?: string }[] }) {
+  return (
+    <ol className="rs-flow">
+      {steps.map((s) => (
+        <li key={s.label}>
+          <strong>{s.value}</strong>
+          <span>{s.label}</span>
+          {s.sub && <small>{s.sub}</small>}
+        </li>
+      ))}
+    </ol>
   );
 }

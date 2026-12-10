@@ -39,9 +39,9 @@ export type CoreInput = {
   active?: boolean;
 };
 
-const CYAN = "#38e8ff";
-const VIOLET = "#b097ff";
-const TEAL = "#3fe0bb";
+const CYAN = "#5b93ff";
+const VIOLET = "#ff63ad";
+const TEAL = "#b9f25c";
 const GHOST = "#5f7599";
 
 /** One limb: hip → thigh → knee → shin → ankle, hinged at the knee. */

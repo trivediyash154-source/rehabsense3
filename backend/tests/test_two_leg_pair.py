@@ -214,3 +214,41 @@ def test_knee_board_falls_back_to_a_fresh_one_board_session(client, clinician, p
         ack = dev.receive_json()
         assert ack["type"] == "hello_ack" and ack["session_id"] == sid
     client.post(f"/api/sessions/{sid}/end", headers=clinician["headers"], json={})
+
+
+def test_recordings_list_and_report_after_both_legs_end(client, clinician, patient_record):
+    """A finished two-leg recording is listed for the 3D replay, and ending the
+    second leg generates the patient's report with a left vs right section."""
+    headers = clinician["headers"]
+    left, right = _pair(client, clinician, patient_record)
+    with client.websocket_connect("/ws/ingest/v2/auto") as dev_l, \
+            client.websocket_connect("/ws/ingest/v2/auto") as dev_r:
+        dev_l.send_json(_knee_hello("LEFT"))
+        ack_l = dev_l.receive_json()
+        dev_r.send_json(_knee_hello("RIGHT"))
+        ack_r = dev_r.receive_json()
+        assert ack_l["session_id"] == left["id"] and ack_r["session_id"] == right["id"]
+        _stream(dev_l, _knee_model(ack_l, "LEFT", 70.0, seed=11), 40.0)
+        _stream(dev_r, _knee_model(ack_r, "RIGHT", 95.0, seed=12), 40.0)
+
+    before = client.get(f"/api/reports?patient_id={patient_record['id']}", headers=headers).json()["total"]
+    client.post(f"/api/sessions/{left['id']}/end", headers=headers, json={})
+    mid = client.get(f"/api/reports?patient_id={patient_record['id']}", headers=headers).json()["total"]
+    assert mid == before  # one leg still recording: no report yet
+    client.post(f"/api/sessions/{right['id']}/end", headers=headers, json={})
+    reports = client.get(f"/api/reports?patient_id={patient_record['id']}", headers=headers).json()
+    assert reports["total"] == before + 1
+    newest = reports["items"][0]
+    assert newest["status"] == "READY"
+    pdf = client.get(f"/api/reports/{newest['id']}/pdf", headers=headers)
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+
+    rec = client.get(f"/api/sessions/recordings?patient_id={patient_record['id']}", headers=headers)
+    assert rec.status_code == 200, rec.text
+    item = next(i for i in rec.json()["items"] if i["id"] == left["id"])
+    assert item["kind"] == "PAIR"
+    assert [g["leg"] for g in item["legs"]] == ["LEFT", "RIGHT"]
+    assert [g["session_id"] for g in item["legs"]] == [left["id"], right["id"]]
+    assert all(g["trace_rows"] >= 20 for g in item["legs"])
+    trace = client.get(f"/api/sessions/{right['id']}/trace", headers=headers).json()
+    assert "knee_deg" in trace["columns"]

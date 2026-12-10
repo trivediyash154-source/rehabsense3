@@ -68,8 +68,8 @@ export function Dashboard({ standalone = false }: { standalone?: boolean }) {
   const matters = useMemo(() => whatMatters(session), [session]);
 
   const onSettle = useCallback((next: Session) => setSelected(next), []);
-  const cyan = theme === "dark" ? "#38e8ff" : "#00718f";
-  const violet = theme === "dark" ? "#b49aff" : "#5b3fc4";
+  const cyan = theme === "dark" ? "#5b93ff" : "#2350ff";
+  const violet = theme === "dark" ? "#ff63ad" : "#e8166b";
   const tick = theme === "dark" ? "#93a3bd" : "#5a6a80";
   const chartData = useMemo(() => (range === "recent" ? sessions.slice(-3) : sessions), [range, sessions]);
 
