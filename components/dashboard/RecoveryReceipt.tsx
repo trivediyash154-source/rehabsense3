@@ -84,9 +84,9 @@ export function RecoveryReceipt({
 
           <header className="receipt-head">
             <div>
-              <span className="mono">REHABSENSE</span>
+              <span className="mono">Rehabsense</span>
               <h2>Recovery Receipt</h2>
-              <p className="mono">MOVEMENT INTELLIGENCE · SESSION RECORD</p>
+              <p className="mono">Movement intelligence, session record</p>
             </div>
             <AnatomicalMark rom={session.rom} symmetry={plot(session.symmetry, 100)} />
           </header>
@@ -100,7 +100,7 @@ export function RecoveryReceipt({
             <div><dt>Compared with</dt><dd>{compare.label} ({compare.dayLabel})</dd></div>
           </dl>
 
-          <Rule label="MEASURED THIS SESSION" />
+          <Rule label="Measured this session" />
 
           <table className="receipt-table">
             <thead>
@@ -128,20 +128,20 @@ export function RecoveryReceipt({
             </tbody>
           </table>
 
-          <Rule label="WHAT CHANGED" />
+          <Rule label="What changed" />
           <ul className="receipt-list">
             {changed.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
 
-          <Rule label="WHAT MATTERS" />
+          <Rule label="What matters" />
           <div className="receipt-matters">
             <strong>{matters.heading}</strong>
             <p>{matters.body}</p>
           </div>
 
-          <Rule label="EXERCISE ACTIVITY" />
+          <Rule label="Exercise activity" />
           <div className="receipt-activity">
             <Stamp value={String(session.reps)} label="repetitions recorded" />
             <Stamp value={session.duration} label="session duration" />
@@ -149,7 +149,7 @@ export function RecoveryReceipt({
             <Stamp value={exerciseLabels[session.exercise]} label="exercise performed" wide />
           </div>
 
-          <Rule label="INDICATOR COMPOSITION" />
+          <Rule label="Indicator composition" />
           <div className="receipt-factors">
             {factors.map((f) => (
               <div key={f.key}>
@@ -167,18 +167,18 @@ export function RecoveryReceipt({
             </p>
           </div>
 
-          <Rule label="NEXT FOCUS" />
+          <Rule label="Next focus" />
           <div className="receipt-focus">
-            <div><dt className="mono">FOCUS AREA</dt><dd>{focus.area}</dd></div>
-            <div><dt className="mono">OBSERVED PATTERN</dt><dd>{focus.observed}</dd></div>
-            <div><dt className="mono">SUGGESTED DISCUSSION</dt><dd>{focus.discuss}</dd></div>
+            <div><dt className="mono">Focus area</dt><dd>{focus.area}</dd></div>
+            <div><dt className="mono">Observed pattern</dt><dd>{focus.observed}</dd></div>
+            <div><dt className="mono">Suggested discussion</dt><dd>{focus.discuss}</dd></div>
             <p className="fine-print">
               System-generated observation drawn from the values above. Not a prescription, and
               not a clinician-selected exercise.
             </p>
           </div>
 
-          <Rule label="DATA CONFIDENCE" />
+          <Rule label="Data confidence" />
           <div className="receipt-confidence">
             <div className={`confidence-chip chip-${session.confidence.toLowerCase()}`}>
               {session.confidence} illustrative confidence
@@ -190,7 +190,7 @@ export function RecoveryReceipt({
             </ul>
           </div>
 
-          <Rule label="RESPONSIBLE USE" />
+          <Rule label="Responsible use" />
           <p className="receipt-disclaimer">
             RehabSense is a research prototype. Every figure in this document is an estimated
             decision-support indicator produced from illustrative interface data — not a clinical
@@ -199,8 +199,8 @@ export function RecoveryReceipt({
           </p>
 
           <footer className="receipt-foot">
-            <span className="mono">REHABSENSE · MOVEMENT INTELLIGENCE</span>
-            <span className="mono">RESEARCH PROTOTYPE · NOT A MEDICAL DEVICE</span>
+            <span className="mono">Rehabsense, movement intelligence</span>
+            <span className="mono">Research prototype, not a medical device</span>
           </footer>
         </article>
       </div>

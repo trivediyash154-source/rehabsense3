@@ -84,7 +84,7 @@ export function TimeMachine({
   if (!hasData) {
     return (
       <section className="tm" aria-live="polite">
-        <span className="eyebrow">MOVEMENT TIME MACHINE</span>
+        <span className="eyebrow">Movement time machine</span>
         <p className="fine-print">No recorded sessions to travel through yet.</p>
       </section>
     );
@@ -108,7 +108,7 @@ export function TimeMachine({
     >
       <header className="tm-head">
         <div>
-          <span className="eyebrow">MOVEMENT TIME MACHINE</span>
+          <span className="eyebrow">Movement time machine</span>
           <h3 id="tm-title">Scrub through the recovery.</h3>
         </div>
         <button
@@ -184,7 +184,7 @@ export function TimeMachine({
           </svg>
           <div className="tm-orbit-readout">
             <strong>{fmtScore(score, "")}</strong>
-            <span className="mono">INDICATOR</span>
+            <span className="mono">Indicator</span>
           </div>
         </div>
       </div>
@@ -217,7 +217,7 @@ export function TimeMachine({
           <strong>
             {isExact ? settled.label : `${lower.label} → ${upper.label}`}
           </strong>
-          {!isExact && <em className="mono">INTERPOLATED FOR DISPLAY</em>}
+          {!isExact && <em className="mono">Interpolated for display</em>}
         </div>
       </div>
 

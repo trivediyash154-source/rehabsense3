@@ -47,18 +47,18 @@ export function MovementRoster({ roster }: { roster: Roster }) {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="CLINICIAN COMMAND CENTRE"
+        eyebrow="Clinician command centre"
         title="Who needs a look, and why."
         lede="Records ordered by what changed. Status is a stated rule over stored research indicators — an observation, not a clinical instruction."
         stats={[
-          { label: "RECORDS", value: String(roster.items.length) },
-          { label: "NEEDS ATTENTION", value: String(flagged), tone: "amber" },
-          { label: "IMPROVING", value: String(roster.items.filter((p) => p.status === "IMPROVING").length), tone: "teal" },
-          { label: "SOURCE", value: roster.synthetic ? "Synthetic demo" : "Recorded", tone: roster.synthetic ? "violet" : "teal" },
+          { label: "Records", value: String(roster.items.length) },
+          { label: "Needs attention", value: String(flagged), tone: "amber" },
+          { label: "Improving", value: String(roster.items.filter((p) => p.status === "IMPROVING").length), tone: "teal" },
+          { label: "Source", value: roster.synthetic ? "Synthetic demo" : "Recorded", tone: roster.synthetic ? "violet" : "teal" },
         ]}
       />
       <ResearchNote synthetic={roster.synthetic} />
-      <Panel eyebrow="RECORDS" title={`${roster.items.length} record${roster.items.length === 1 ? "" : "s"}`}
+      <Panel eyebrow="Records" title={`${roster.items.length} record${roster.items.length === 1 ? "" : "s"}`}
         footer={`Needs attention when ${roster.status_rule.NEEDS_ATTENTION}. Improving when ${roster.status_rule.IMPROVING}. ${roster.status_rule.basis}.`}>
         <div className="mv-table-wrap">
           <table className="mv-table mv-roster">
@@ -78,7 +78,7 @@ export function MovementRoster({ roster }: { roster: Roster }) {
         </div>
       </Panel>
       {roster.references.length > 0 && (
-        <Panel eyebrow="REFERENCE DATASETS" title="Public recordings replayed through the device pipeline"
+        <Panel eyebrow="Reference datasets" title="Public recordings replayed through the device pipeline"
           footer="Healthy public volunteers, not patients. Used to check the activity model end to end; never counted as RehabSense hardware or clinical data.">
           <ul className="mv-refs">
             {roster.references.map((r) => (

@@ -74,7 +74,7 @@ export function DeviceExplorer() {
       <div className="explorer-panel">
         <div className="explorer-controls">
           <label>
-            <span className="mono">ROTATE</span>
+            <span className="mono">Rotate</span>
             <input
               type="range"
               min={-80}
@@ -85,7 +85,7 @@ export function DeviceExplorer() {
             />
           </label>
           <label>
-            <span className="mono">TILT</span>
+            <span className="mono">Tilt</span>
             <input
               type="range"
               min={20}
@@ -96,7 +96,7 @@ export function DeviceExplorer() {
             />
           </label>
           <label>
-            <span className="mono">EXPLODE</span>
+            <span className="mono">Explode</span>
             <input
               type="range"
               min={0}
@@ -137,8 +137,8 @@ export function DeviceExplorer() {
               <h4>{part.name}</h4>
               <p>{part.detail}</p>
               <dl>
-                <div><dt className="mono">ROLE</dt><dd>{part.role}</dd></div>
-                <div><dt className="mono">SPEC</dt><dd>{part.spec}</dd></div>
+                <div><dt className="mono">Role</dt><dd>{part.role}</dd></div>
+                <div><dt className="mono">Spec</dt><dd>{part.spec}</dd></div>
               </dl>
             </>
           ) : (

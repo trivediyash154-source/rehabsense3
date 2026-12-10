@@ -1,5 +1,6 @@
 "use client";
 
+import { sentence } from "@/lib/sentence";
 import type { ReactNode } from "react";
 import { LoaderCircle, TriangleAlert } from "lucide-react";
 import type { MovementStatus, TrendWord } from "@/lib/api/movement";
@@ -25,7 +26,7 @@ export function Panel({
       {(eyebrow || title || actions) && (
         <header className="mv-panel-head">
           <div>
-            {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+            {eyebrow && <span className="eyebrow">{sentence(eyebrow)}</span>}
             {title && <h3>{title}</h3>}
           </div>
           {actions && <div className="mv-panel-actions">{actions}</div>}
@@ -52,7 +53,7 @@ export function Kpi({
 }) {
   return (
     <div className={`mv-kpi tone-${tone}`}>
-      <span className="mono">{label}</span>
+      <span className="mono">{sentence(label)}</span>
       <strong>{value}</strong>
       {sub && <small>{sub}</small>}
     </div>

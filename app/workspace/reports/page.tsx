@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, FileText, LoaderCircle } from "lucide-react";
+import { Download, FileText, LoaderCircle, ShieldCheck, TrendingUp } from "lucide-react";
 import { WorkspaceHeader, useWorkspace } from "@/components/workspace/WorkspaceShell";
 import { MovementPassport } from "@/components/workspace/MovementPassport";
 import { ComparisonReceipt } from "@/components/dashboard/ComparisonReceipt";
@@ -22,17 +22,18 @@ function MovementReports() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="REPORTS"
-        title="Presentation-ready, and honest about the data."
-        lede="Movement progress reports are frozen from stored sessions and rendered as PDF on request. Every page states the data provenance and that RehabSense is a research prototype, not a medical device."
-        stats={[
-          { label: "RECORD", value: patient?.name ?? "—" },
-          { label: "FORMAT", value: "PDF", tone: "violet" },
-          { label: "SOURCE", value: synthetic ? "Synthetic demo" : "Recorded", tone: synthetic ? "violet" : "teal" },
-        ]}
+        eyebrow="Reports"
+        title="Reports to share with the physio"
+        lede="A PDF made from the recorded tests. Open it here, download it, or print it for the clinic."
       />
       <ResearchNote synthetic={synthetic} />
+      <section className="rpx-what" aria-label="What a report contains">
+        <div><FileText size={20} aria-hidden="true" /><strong>Left against right</strong><span>Every two-leg test in one table: reps, knee range, deepest bend and balance.</span></div>
+        <div><TrendingUp size={20} aria-hidden="true" /><strong>Change over time</strong><span>Movement quality and asymmetry across the recorded period.</span></div>
+        <div><ShieldCheck size={20} aria-hidden="true" /><strong>Honest about the data</strong><span>Each page says whether data came from a real ESP32 or a simulator.</span></div>
+      </section>
       {patient && <ReportsPanel patientId={patient.id} patientName={patient.name} />}
+      <h2 className="section-h">All stored reports</h2>
       <ReportsPanel />
     </>
   );
@@ -67,12 +68,12 @@ function KneeAngleReports() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="ARTIFACTS"
-        title="Two documents, two timescales."
+        eyebrow="Reports"
+        title="Session receipt and movement passport"
         lede="The receipt records one session against its baseline. The passport records the whole period."
         stats={[
-          { label: "SESSION RECORDS", value: String(sessions.length) },
-          { label: "SELECTED", value: session.label, tone: "violet" },
+          { label: "Session records", value: String(sessions.length) },
+          { label: "Selected", value: session.label, tone: "violet" },
         ]}
         actions={
           <button type="button" className="button button-small" onClick={() => setReceipt(true)}>
@@ -83,7 +84,7 @@ function KneeAngleReports() {
       />
 
       <section className="rp-picker">
-        <span className="eyebrow">RECEIPT FOR SESSION</span>
+        <span className="eyebrow">Receipt for session</span>
         <div className="rp-picker-row">
           {sessions.map((s) => (
             <button

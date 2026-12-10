@@ -1,5 +1,6 @@
 "use client";
 
+import { PlacementGuide } from "./PlacementGuide";
 import { useEffect, useMemo, useState } from "react";
 import { Cpu, Play, Radio, Square, TriangleAlert } from "lucide-react";
 import { api, WS_BASE } from "@/lib/api/client";
@@ -93,14 +94,19 @@ export function HardwareLab() {
 
   return (
     <div className="hw">
+      <PlacementGuide />
       <div className="hw-mode" role="tablist" aria-label="Recording mode">
         <button type="button" role="tab" aria-selected={mode === "one"}
                 className={mode === "one" ? "is-on" : ""} onClick={() => choose("one")}>
-          One leg <span className="mono">1 ESP32</span>
+          <strong>One leg</strong>
+          <span>One board on one leg. Good for a quick check.</span>
+          <span className="mono">1 ESP32</span>
         </button>
         <button type="button" role="tab" aria-selected={mode === "two"}
                 className={mode === "two" ? "is-on" : ""} onClick={() => choose("two")}>
-          Two legs + compare <span className="mono">2 ESP32</span>
+          <strong>Both legs, compared</strong>
+          <span>A board on each leg, recorded together, then left and right are compared.</span>
+          <span className="mono">2 ESP32</span>
         </button>
       </div>
       {mode === "one" ? <OneLegLab /> : <TwoLegLab />}
@@ -217,23 +223,23 @@ function OneLegLab() {
           <Radio size={13} aria-hidden="true" />
           <span className="mono">
             {!running
-              ? "NO SESSION"
+              ? "Ready. Choose the exercise, then start."
               : provenance === null
-                ? `SESSION ${sessionId} · WAITING FOR DEVICE`
+                ? `Session ${sessionId}: waiting for the board to connect`
                 : provenance === "SIMULATED"
-                  ? `SIMULATED · ${live.connection?.scenario ?? "simulator"} · NOT A PERSON · NOT PHYSICAL EVIDENCE`
+                  ? `Simulated board (${live.connection?.scenario ?? "simulator"}), not a person`
                   : provenance === "PUBLIC_DATASET_REPLAY"
-                    ? "PUBLIC DATASET REPLAY · NOT PHYSICAL EVIDENCE"
+                    ? "Public dataset replay, not a person"
                     : provenance === "PHYSICAL_REGISTERED"
-                      ? `PHYSICAL_REGISTERED · DEVICE ${live.connection?.device_id} AUTHENTICATED`
-                      : `PHYSICAL_UNVERIFIED · ${live.connection?.device_id} · NOT REGISTERED · NOT EVIDENCE`}
+                      ? `Real ESP32 ${live.connection?.device_id}, registered`
+                      : `Real ESP32 ${live.connection?.device_id} connected (not registered)`}
           </span>
         </div>
 
         {!running ? (
           <div className="hw-controls">
             <label>
-              <span className="mono">EXERCISE</span>
+              <span className="mono">Exercise</span>
               <select value={exercise} onChange={(e) => setExercise(e.target.value)}>
                 {EXERCISES.map((x) => (
                   <option key={x.key} value={x.key}>{x.label}</option>
@@ -241,24 +247,24 @@ function OneLegLab() {
               </select>
             </label>
             <label>
-              <span className="mono">SIMULATOR SCENARIO</span>
+              <span className="mono">Simulator scenario</span>
               <select value={scenario} onChange={(e) => setScenario(e.target.value)}>
                 {HW_SCENARIOS.map((x) => <option key={x}>{x}</option>)}
               </select>
             </label>
             <label className="hw-check">
               <input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} />
-              <span className="mono">RESEARCH RECORDING</span>
+              <span className="mono">Research recording</span>
             </label>
             {research && (
               <>
                 <label>
-                  <span className="mono">SUBJECT CODE (NOT A NAME)</span>
+                  <span className="mono">Subject code (not a name)</span>
                   <input value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)}
                          placeholder="P01" maxLength={32} />
                 </label>
                 <label>
-                  <span className="mono">TASK</span>
+                  <span className="mono">Task</span>
                   <input value={task} onChange={(e) => setTask(e.target.value)} placeholder="squat x10" />
                 </label>
               </>
@@ -340,7 +346,7 @@ function DeviceInstructions({ sessionId }: { sessionId: number }) {
   const url = `${WS_BASE}/ws/ingest/v2/${sessionId}`;
   return (
     <section className="hw-panel">
-      <span className="eyebrow">WAITING FOR A DEVICE</span>
+      <span className="eyebrow">Waiting for a device</span>
       <p>
         Session <strong>{sessionId}</strong> is open. A board uploaded with <code>SESSION_ID 0</code>
         (auto-join) joins it by itself within a few seconds: just power it. A board uploaded
@@ -366,7 +372,7 @@ function DevicePanel({ conn, socket }: { conn: HwConnection | null; socket: stri
   if (!conn) {
     return (
       <section className="hw-panel">
-        <span className="eyebrow">DEVICE</span>
+        <span className="eyebrow">Device</span>
         <p className="hw-empty">No device has connected to this session yet.</p>
         <p className="fine-print">Dashboard feed: {socket}</p>
       </section>
@@ -578,17 +584,17 @@ function SignalsPanel({ live }: { live: HwLiveState }) {
                  labels={["Knee flexion"]} unit="°" title="KNEE ANGLE (0 = STANDING CALIBRATION)" />
         )}
         <Trace rows={live.frames} columns={cols} keys={["left_acc_g", "right_acc_g"]}
-               labels={[`${a} |a|`, `${b} |a|`]} unit="g" title="ACCELERATION" />
+               labels={[`${a} |a|`, `${b} |a|`]} unit="g" title="Acceleration" />
         <Trace rows={live.frames} columns={cols} keys={["left_gyro_dps", "right_gyro_dps"]}
-               labels={[`${a} |ω|`, `${b} |ω|`]} unit="°/s" title="ANGULAR VELOCITY" />
+               labels={[`${a} |ω|`, `${b} |ω|`]} unit="°/s" title="Turning speed" />
         <Trace rows={live.frames} columns={cols} keys={["left_tilt_deg", "right_tilt_deg"]}
-               labels={[`${a} tilt`, `${b} tilt`]} unit="°" title="SEGMENT TILT FROM NEUTRAL" />
+               labels={[`${a} tilt`, `${b} tilt`]} unit="°" title="Tilt from standing" />
         {forceKeys.length > 0 ? (
           <Trace rows={live.frames} columns={cols} keys={forceKeys}
                  labels={forceKeys.map((k) => k.replace("force_", ""))} unit="adc_norm"
                  title="FORCE (LOAD PROXY)" />
         ) : (
-          <figure className="hw-trace"><figcaption className="mono">FORCE</figcaption>
+          <figure className="hw-trace"><figcaption className="mono">Force</figcaption>
             <p className="hw-empty">No force sensor declared by this device.</p></figure>
         )}
       </div>
@@ -628,7 +634,7 @@ function ActivityCard({ a, calibrating }: { a: Activity | null; calibrating: boo
     );
   return (
     <div className="hw-card">
-      <span className="mono">ACTIVITY</span>
+      <span className="mono">Activity</span>
       {body}
       {a?.domain && (
         <p className="fine-print">
@@ -643,7 +649,7 @@ function ActivityCard({ a, calibrating }: { a: Activity | null; calibrating: boo
 function AsymmetryCard({ b }: { b: Bilateral | null }) {
   return (
     <div className="hw-card">
-      <span className="mono">BILATERAL ASYMMETRY · RESEARCH METRIC</span>
+      <span className="mono">Bilateral asymmetry, research metric</span>
       {!b ? <p className="hw-empty">Waiting for sufficient sensor data…</p>
         : b.status === "SINGLE_SIDE" ? <p className="hw-empty">{b.message ?? "Both IMUs are required — one side is not reporting."}</p>
         : b.status === "NO_MOVEMENT" ? <p className="hw-empty">Neither side is moving.</p>
@@ -697,7 +703,7 @@ function AiPanel({ live }: { live: HwLiveState }) {
   const fm = ml?.force_motion?.channels ?? null;
   return (
     <section className="hw-panel">
-      <span className="eyebrow">ANALYSIS · UPDATED EVERY WINDOW</span>
+      <span className="eyebrow">Analysis, updated every window</span>
       {ml?.calibration_required && (
         <p className="hw-state bad"><TriangleAlert size={13} aria-hidden="true" /> Calibration
           failed — results below are not reliable. End the session and recalibrate.</p>
@@ -707,7 +713,7 @@ function AiPanel({ live }: { live: HwLiveState }) {
         <AsymmetryCard b={ml?.bilateral ?? null} />
         <MqiCard q={ml?.movement_quality ?? null} />
         <div className="hw-card">
-          <span className="mono">MOVEMENT PHASE · HEURISTIC</span>
+          <span className="mono">Movement phase, heuristic</span>
           {Object.keys(phases).length === 0 ? (
             <p className="hw-empty">Phases appear once repetitions are detected.</p>
           ) : (
@@ -719,7 +725,7 @@ function AiPanel({ live }: { live: HwLiveState }) {
           )}
         </div>
         <div className="hw-card">
-          <span className="mono">FORCE / MOTION</span>
+          <span className="mono">Force / motion</span>
           {!fm ? <p className="hw-empty">No force channels, or not enough data yet.</p> : (
             <dl className="hw-kv">
               {Object.entries(fm).map(([id, c]) => (
@@ -866,12 +872,12 @@ function SessionSummary({ analysis, isClinician, patientId }: {
       <span className="eyebrow">SESSION {analysis.session_id} SUMMARY · {analysis.mode}</span>
       <div className="hw-cards">
         <div className="hw-card">
-          <span className="mono">DURATION</span>
+          <span className="mono">Duration</span>
           <strong className="hw-big">{fmt(s.duration_s, 0, " s")}</strong>
           <p>{s.repetitions} {s.repetition_kind === "GAIT_CYCLE" ? "gait cycles" : "repetitions"}</p>
         </div>
         <div className="hw-card">
-          <span className="mono">ACTIVITIES</span>
+          <span className="mono">Activities</span>
           {totalActivity === 0 ? (
             <p className="hw-empty">
               {s.activity.model ? "No window reached the confidence threshold." : "No model was loaded."}
@@ -904,7 +910,7 @@ function SessionSummary({ analysis, isClinician, patientId }: {
 
       {s.force_motion?.status === "OK" && (
         <div className="hw-card">
-          <span className="mono">FORCE / MOTION</span>
+          <span className="mono">Force / motion</span>
           <ul className="hw-components">
             {Object.entries(s.force_motion.by_side).map(([side, f]) => (
               <li key={side}><span>{side}</span><span>{f.description ?? "—"} · consistency {fmt(f.force_consistency, 2)}</span></li>
@@ -915,7 +921,7 @@ function SessionSummary({ analysis, isClinician, patientId }: {
       )}
 
       <div className="hw-card">
-        <span className="mono">CHANGE FROM PERSONAL BASELINE</span>
+        <span className="mono">Change from personal baseline</span>
         {analysis.baseline_comparison ? (
           <ul className="hw-components">
             {Object.entries(analysis.baseline_comparison.metrics).map(([k, m]) => (
@@ -941,7 +947,7 @@ function SessionSummary({ analysis, isClinician, patientId }: {
 
       {isClinician && (
         <div className="hw-card">
-          <span className="mono">THERAPIST LABELS · TRAINING DATA</span>
+          <span className="mono">Therapist labels, training data</span>
           <p className="fine-print">
             Label what you observed. Labels on real recordings, with consent, become RehabSense
             training data; simulated sessions are never exported for training.
@@ -975,7 +981,7 @@ function SessionSummary({ analysis, isClinician, patientId }: {
       )}
       {isClinician && (
         <div className="hw-card">
-          <span className="mono">RESEARCH EXPORT</span>
+          <span className="mono">Research export</span>
           <p className="fine-print">
             Raw samples (NaN where a sensor was unavailable, gaps where samples were lost),
             metadata, calibration, events, human labels and model predictions as separate files,
@@ -1005,7 +1011,7 @@ function ValidationPanel({ sessionId, poll }: { sessionId: number; poll: boolean
   }, [sessionId, poll]);
   return (
     <section className="hw-panel">
-      <span className="eyebrow">DATA VALIDATION · HARDWARE-DATA CHECKS</span>
+      <span className="eyebrow">Data validation, hardware-data checks</span>
       {!report ? <p className="hw-empty">Waiting for sufficient sensor data…</p> : (
         <>
           <p className={`hw-state ${report.verdict === "USABLE" ? "ok" : report.verdict === "NOT_USABLE" ? "bad" : "wait"}`}>
@@ -1053,7 +1059,7 @@ function ValidationNote() {
   const rows = useMemo(() => Object.entries(models ?? {}), [models]);
   return (
     <section className="hw-panel hw-validation">
-      <span className="eyebrow">ML STATUS</span>
+      <span className="eyebrow">What has been validated</span>
       <dl className="hw-kv">
         {ML_STATUS_ROWS.map(([key, label]) => {
           const v = block?.[key];
@@ -1061,13 +1067,13 @@ function ValidationNote() {
           return (
             <div key={key}><dt>{label}</dt>
               <dd className={`hw-state ${v === undefined ? "" : good ? "ok" : "bad"}`}>
-                {v === undefined ? "unknown (backend unreachable)" : String(v)}
+                {v === undefined ? "Unknown (server not reachable)" : v === "YES" ? "Yes" : v === "NO" ? "No" : String(v)}
               </dd></div>
           );
         })}
         <div><dt>Simulator performance</dt><dd>Pipeline checks on synthetic data only (ml/reports)</dd></div>
         {rows.map(([kind, m]) => (
-          <div key={kind}><dt>Model · {kind.replace("_", " ")}</dt>
+          <div key={kind}><dt>Model, {kind.replace("_", " ")}</dt>
             <dd className="mono">{m.loaded === false ? `not loaded` : `${m.name}/${m.version}`}</dd></div>
         ))}
       </dl>
@@ -1221,17 +1227,17 @@ function TwoLegLab() {
           <Radio size={13} aria-hidden="true" />
           <span className="mono">
             {!pair
-              ? "TWO LEGS · NO RECORDING"
+              ? "Ready. Choose the exercise, then start both legs."
               : ended
-                ? `TWO LEGS · ENDED · LEFT SESSION ${pair.left} · RIGHT SESSION ${pair.right}`
-                : `TWO LEGS · LEFT SESSION ${pair.left} ${legSource(left)} · RIGHT SESSION ${pair.right} ${legSource(right)}`}
+                ? `Recording ended (left session ${pair.left}, right session ${pair.right})`
+                : `Left leg: ${legSource(left)}. Right leg: ${legSource(right)}.`}
           </span>
         </div>
 
         {!running ? (
           <div className="hw-controls">
             <label>
-              <span className="mono">EXERCISE</span>
+              <span className="mono">Exercise</span>
               <select value={exercise} onChange={(e) => setExercise(e.target.value)}>
                 {EXERCISES.map((x) => (
                   <option key={x.key} value={x.key}>{x.label}</option>
@@ -1297,16 +1303,16 @@ function TwoLegLab() {
 
 function legSource(live: HwLiveState): string {
   const c = live.connection;
-  if (!c) return "WAITING";
-  if (c.provenance === "SIMULATED") return "SIMULATED";
-  if (c.provenance === "PHYSICAL_REGISTERED") return "REAL · REGISTERED";
-  return c.device_connected ? "REAL ESP32" : "DISCONNECTED";
+  if (!c) return "waiting for its board";
+  if (c.provenance === "SIMULATED") return "simulated";
+  if (c.provenance === "PHYSICAL_REGISTERED") return "real ESP32, registered";
+  return c.device_connected ? "real ESP32 connected" : "board disconnected";
 }
 
 function TwoLegHowTo() {
   return (
     <section className="hw-panel">
-      <span className="eyebrow">HOW TWO-LEG RECORDING WORKS</span>
+      <span className="eyebrow">How two-leg recording works</span>
       <ol className="hw-howto">
         <li>Each leg wears one identical module: ESP32 + shank sensor (AD0 to GND) + thigh sensor
           (AD0 to 3V3) + heel FSR on pin 34.</li>
@@ -1333,7 +1339,7 @@ function PairWaiting({ pair, left, right }: { pair: Pair; left: HwLiveState; rig
   );
   return (
     <section className="hw-panel">
-      <span className="eyebrow">WAITING FOR THE BOARDS</span>
+      <span className="eyebrow">Waiting for the boards</span>
       <dl className="hw-kv">
         {row("Left", pair.left, left)}
         {row("Right", pair.right, right)}
@@ -1412,24 +1418,24 @@ function LegLivePanel({ leg, sessionId, live, canEdit, onRecalibrate }: {
 
       <div className="hw-knee-now">
         <div>
-          <span className="mono">KNEE ANGLE NOW</span>
+          <span className="mono">Knee angle now</span>
           <strong>{knee == null ? "—" : `${knee.toFixed(0)}°`}</strong>
         </div>
         <div>
-          <span className="mono">REPS</span>
+          <span className="mono">Reps</span>
           <strong>{reps.length}</strong>
         </div>
         <div>
-          <span className="mono">LAST REP ROM</span>
+          <span className="mono">Last rep ROM</span>
           <strong>{reps[0] ? `${reps[0].rom_proxy_deg.toFixed(0)}°` : "—"}</strong>
         </div>
       </div>
 
       <Trace rows={live.frames} columns={cols} keys={["knee_deg"]} labels={[`${name} knee`]} unit="°"
-             title="KNEE FLEXION · LAST 10 s" />
+             title="Knee bend, last 10 s" />
       {forceKeys.length > 0 && (
         <Trace rows={live.frames} columns={cols} keys={forceKeys}
-               labels={forceKeys.map((k) => k.replace("force_", ""))} unit="adc_norm" title="HEEL FSR" />
+               labels={forceKeys.map((k) => k.replace("force_", ""))} unit="adc_norm" title="Heel pressure" />
       )}
 
       {alerts.length > 0 && (
@@ -1483,7 +1489,7 @@ function PairComparisonPanel({ cmp, ended }: { cmp: PairComparison | null; ended
       <div className="hw-cards">
         {[headline, peak].filter(Boolean).map((m) => (
           <div key={m!.key} className="hw-card">
-            <span className="mono">{m!.label.toUpperCase()}</span>
+            <span className="mono">{m!.label}</span>
             <DualBar left={m!.left} right={m!.right} unit={m!.unit} />
             <p className="fine-print">
               {m!.asymmetry_pct == null ? "Needs both legs."
@@ -1493,7 +1499,7 @@ function PairComparisonPanel({ cmp, ended }: { cmp: PairComparison | null; ended
           </div>
         ))}
         <div className="hw-card">
-          <span className="mono">REPETITIONS</span>
+          <span className="mono">Repetitions</span>
           <p><span className="hw-leg-tag l">L</span> {L.repetitions ?? "—"} ·{" "}
             <span className="hw-leg-tag r">R</span> {R.repetitions ?? "—"}</p>
           <p className="fine-print">

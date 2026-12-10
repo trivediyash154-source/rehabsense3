@@ -79,7 +79,7 @@ export function ExerciseStudio() {
           </div>
 
           <div className="studio-demo-side">
-            <span className="eyebrow">MOVEMENT PHASES</span>
+            <span className="eyebrow">Movement phases</span>
             <ol className="studio-phases">
               {selected.segments.map((seg, i) => (
                 <li key={seg} className={i === phaseIndex ? "is-active" : ""}>
@@ -89,7 +89,7 @@ export function ExerciseStudio() {
               ))}
             </ol>
 
-            <span className="eyebrow">HOW TO PERFORM</span>
+            <span className="eyebrow">How to perform</span>
             <p className="studio-cue">{selected.cue}</p>
             <p className="fine-print">
               Guidance shown for demonstration. Exercise selection and progression are decisions
@@ -99,7 +99,7 @@ export function ExerciseStudio() {
         </div>
 
         <div className="studio-history">
-          <span className="eyebrow">RECORDED IN THIS DEMO SET</span>
+          <span className="eyebrow">Recorded in this demo set</span>
           {recorded.length > 0 ? (
             <ul>
               {recorded.map((s) => (

@@ -59,13 +59,13 @@ export default function SettingsPage() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="SETTINGS"
+        eyebrow="Settings"
         title="Settings"
         lede="Account, appearance and workspace preferences. Options marked as browser-only are stored on this device and do not follow your account."
         stats={[
-          { label: "SIGNED IN", value: user?.email?.split("@")[0] ?? "—" },
-          { label: "THEME", value: themeLabels[theme], tone: "violet" },
-          { label: "RENDERING", value: glActive ? "Full 3D" : "Lite", tone: "teal" },
+          { label: "Signed in", value: user?.email?.split("@")[0] ?? "—" },
+          { label: "Theme", value: themeLabels[theme], tone: "violet" },
+          { label: "Rendering", value: glActive ? "Full 3D" : "Lite", tone: "teal" },
         ]}
       />
 

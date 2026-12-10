@@ -27,13 +27,13 @@ export function ExerciseAnalyticsView() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="EXERCISE ANALYTICS"
+        eyebrow="Exercise analytics"
         title="Every exercise, and what it revealed."
         lede="Repetitions, movement quality and asymmetry per prescribed exercise, from stored sessions. The trend is each record's own session-to-session change, averaged."
         stats={[
-          { label: "EXERCISES", value: String(data.items.length) },
-          { label: "SESSIONS", value: String(total), tone: "violet" },
-          { label: "SOURCE", value: synthetic ? "Synthetic demo" : "Recorded", tone: synthetic ? "violet" : "teal" },
+          { label: "Exercises", value: String(data.items.length) },
+          { label: "Sessions", value: String(total), tone: "violet" },
+          { label: "Source", value: synthetic ? "Synthetic demo" : "Recorded", tone: synthetic ? "violet" : "teal" },
         ]}
       />
       <ResearchNote synthetic={synthetic} />
@@ -51,10 +51,10 @@ export function ExerciseAnalyticsView() {
               <div><dt>Rep / cycle time</dt><dd>{num(e.average_rep_duration_s, 2, " s")}</dd></div>
             </dl>
             <div className="mv-ex-spark">
-              <span className="mono">MQI BY SESSION</span>
+              <span className="mono">MQI by session</span>
               <Sparkline values={e.series.map((s) => s.mqi)} color={c.teal} width={260} height={40} domain={[50, 100]} />
             </div>
-            <span className="eyebrow">WHAT THE ACTIVITY MODEL CALLS IT</span>
+            <span className="eyebrow">What the activity model calls it</span>
             <DistributionBars seconds={e.model_activity_seconds} top={3} />
             <p className="fine-print mv-gap">Performed by: {e.patient_names.join(", ")}</p>
           </Panel>

@@ -48,7 +48,7 @@ export function FocusReminders({
   return (
     <section className="fr">
       <header>
-        <span className="eyebrow">REMINDERS</span>
+        <span className="eyebrow">Reminders</span>
         <p className="fine-print">
           Times are stored with your plan and shown here. This deployment has no push or
           email channel, so nothing is sent to your device.
@@ -89,7 +89,7 @@ export function FocusReminders({
 
       <div className="fr-new">
         <label>
-          <span className="mono">TIME</span>
+          <span className="mono">Time</span>
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
         <div className="fr-daypick" role="group" aria-label="Days of the week">
@@ -101,7 +101,7 @@ export function FocusReminders({
           ))}
         </div>
         <label>
-          <span className="mono">TARGET</span>
+          <span className="mono">Target</span>
           <input type="number" min={1} max={360} value={minutes}
                  onChange={(e) => setMinutes(Number(e.target.value) || 30)} />
         </label>

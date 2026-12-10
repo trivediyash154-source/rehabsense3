@@ -226,9 +226,9 @@ function Body({
         lede={`Hardware protocol v2 · ${a.status.toLowerCase()} · calibration ${String(cal?.status ?? a.calibration_state).toLowerCase()} · every panel below is read from what the pipeline stored for this session.`}
         stats={[
           { label: "MQI", value: num(mq.mqi), tone: "teal" },
-          { label: "ASYMMETRY", value: num(bi.asymmetry_score == null ? null : bi.asymmetry_score * 100, 1, "%"), tone: "violet" },
-          { label: "REPETITIONS", value: String(s.repetitions ?? "—") },
-          { label: "DURATION", value: clock(duration), tone: "amber" },
+          { label: "Asymmetry", value: num(bi.asymmetry_score == null ? null : bi.asymmetry_score * 100, 1, "%"), tone: "violet" },
+          { label: "Repetitions", value: String(s.repetitions ?? "—") },
+          { label: "Duration", value: clock(duration), tone: "amber" },
         ]}
         actions={
           <div className="mv-head-actions">
@@ -244,7 +244,7 @@ function Body({
       </ResearchNote>
 
       <Panel
-        eyebrow="MOVEMENT REPLAY"
+        eyebrow="Movement replay"
         title="Stored per-side trace, replayed in session time"
         actions={
           <div className="mv-player">
@@ -315,16 +315,16 @@ function Body({
       </Panel>
 
       <KpiGrid>
-        <Kpi label="MOVEMENT QUALITY" value={num(mq.mqi)} sub={`${String(mq.status ?? "—").toLowerCase()} · confidence ${num(mq.confidence, 2)}`} tone="teal" />
-        <Kpi label="ASYMMETRY" value={num(bi.asymmetry_score == null ? null : bi.asymmetry_score * 100, 1, "%")} sub={`${String(bi.status ?? "—").toLowerCase()} · ${bi.label ?? bi.mode ?? ""}`} tone="violet" />
-        <Kpi label="REPETITIONS L / R" value={`${side("LEFT").count ?? 0} / ${side("RIGHT").count ?? 0}`} sub={String(s.repetition_kind ?? "").toLowerCase().replace("_", " ")} tone="blue" />
-        <Kpi label="SIGNAL CONFIDENCE" value={num(conf.percent, 0, "%")} sub={`${conf.band ?? ""} · coverage ${num((conf.bilateral_coverage ?? 0) * 100, 0, "%")}`} tone="cyan" />
-        <Kpi label="CALIBRATION" value={String(cal?.status ?? a.calibration_state)} sub={cal ? `quality ${num(cal.quality, 2)}` : "details are clinician-only"} tone="amber" />
-        <Kpi label="ACTIVITY MODEL" value={act.model ?? "unavailable"} sub={`${act.windows ?? 0} windows · ${act.low_confidence_windows ?? 0} low-confidence`} tone="muted" />
+        <Kpi label="Movement quality" value={num(mq.mqi)} sub={`${String(mq.status ?? "—").toLowerCase()} · confidence ${num(mq.confidence, 2)}`} tone="teal" />
+        <Kpi label="Asymmetry" value={num(bi.asymmetry_score == null ? null : bi.asymmetry_score * 100, 1, "%")} sub={`${String(bi.status ?? "—").toLowerCase()} · ${bi.label ?? bi.mode ?? ""}`} tone="violet" />
+        <Kpi label="Repetitions L / R" value={`${side("LEFT").count ?? 0} / ${side("RIGHT").count ?? 0}`} sub={String(s.repetition_kind ?? "").toLowerCase().replace("_", " ")} tone="blue" />
+        <Kpi label="Signal confidence" value={num(conf.percent, 0, "%")} sub={`${conf.band ?? ""} · coverage ${num((conf.bilateral_coverage ?? 0) * 100, 0, "%")}`} tone="cyan" />
+        <Kpi label="Calibration" value={String(cal?.status ?? a.calibration_state)} sub={cal ? `quality ${num(cal.quality, 2)}` : "details are clinician-only"} tone="amber" />
+        <Kpi label="Activity model" value={act.model ?? "unavailable"} sub={`${act.windows ?? 0} windows · ${act.low_confidence_windows ?? 0} low-confidence`} tone="muted" />
       </KpiGrid>
 
       <div className="mv-grid-2">
-        <Panel eyebrow="BILATERAL COMPARISON" title="Left and right, side by side"
+        <Panel eyebrow="Bilateral comparison" title="Left and right, side by side"
           footer="Range = mean segment-tilt range per repetition; SPARC closer to 0 = smoother.">
           <div className="mv-table-wrap">
             <table className="mv-table mv-compare">
@@ -351,7 +351,7 @@ function Body({
             </ul>
           )}
         </Panel>
-        <Panel eyebrow="MOVEMENT QUALITY INDEX" title={`MQI ${num(mq.mqi)} — component breakdown`}
+        <Panel eyebrow="Movement quality index" title={`MQI ${num(mq.mqi)} — component breakdown`}
           footer={`${mq.label ?? "Research metric — not clinically validated"}. Equal weights over available components; unavailable: ${(mq.unavailable ?? []).join(", ") || "none"}.`}>
           <ul className="mv-bars">
             {Object.entries((mq.components ?? {}) as Record<string, number>).map(([k, val]) => (
@@ -365,7 +365,7 @@ function Body({
         </Panel>
       </div>
 
-      <Panel eyebrow="REPETITIONS" title={`${a.repetitions.length} detected (${leftReps.length} left, ${rightReps.length} right)`}
+      <Panel eyebrow="Repetitions" title={`${a.repetitions.length} detected (${leftReps.length} left, ${rightReps.length} right)`}
         footer="Each bar spans one detected repetition or gait cycle in session time; height follows its range.">
         <div className="mv-lanes">
           {(["LEFT", "RIGHT"] as const).map((sd) => {
@@ -413,17 +413,17 @@ function Body({
       </Panel>
 
       <div className="mv-grid-2">
-        <Panel eyebrow="ACTIVITY CLASSIFICATION" title={`Model ${act.model ?? "unavailable"}`}
+        <Panel eyebrow="Activity classification" title={`Model ${act.model ?? "unavailable"}`}
           footer={a.provenance === "PUBLIC_DATASET_REPLAY" ? "Model result — public dataset replay." : "On generated signals this is what the public-dataset-trained model reports, not an observation of a person."}>
           <ActivityTimeline segments={a.activity_segments} duration={end} cursor={cursor} />
         </Panel>
-        <Panel eyebrow="WINDOW ASSESSMENTS" title="Movement quality and asymmetry through the session">
+        <Panel eyebrow="Window assessments" title="Movement quality and asymmetry through the session">
           <SignalChart data={assessmentData} lines={assessmentLines} cursor={cursor} duration={end} height={190} unit="" domain={[0, 100]} />
         </Panel>
       </div>
 
       <div className="mv-grid-2">
-        <Panel eyebrow="STREAM AND CALIBRATION" title="What the device link looked like">
+        <Panel eyebrow="Stream and calibration" title="What the device link looked like">
           {stream ? (
             <dl className="mv-facts">
               <div><dt>Declared / measured rate</dt><dd>{num(stream.declared_rate_hz, 0)} / {num(stream.measured_rate_hz, 1)} Hz</dd></div>
@@ -441,7 +441,7 @@ function Body({
             </p>
           )}
         </Panel>
-        <Panel eyebrow="HOW THIS SESSION WAS PRODUCED" title={gen ? (gen.generator ?? "Generated") : "Recorded from a device"}>
+        <Panel eyebrow="How this session was produced" title={gen ? (gen.generator ?? "Generated") : "Recorded from a device"}>
           {gen ? (
             <>
               <dl className="mv-facts">

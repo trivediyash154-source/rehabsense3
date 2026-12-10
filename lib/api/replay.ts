@@ -140,3 +140,10 @@ export function progressAt(m: LegMotion, time: number): { peak: number; bends: n
   for (let i = 0; i < m.t.length && m.t[i] <= time; i++) if (m.knee[i] > peak) peak = m.knee[i];
   return { peak: Number.isFinite(peak) ? peak : 0, bends: m.reps.filter((r) => r.t <= time).length };
 }
+
+/** Recorded tests for the selected patient (all visible tests when none is selected or it has none). */
+export function pickPatientRecordings(items: Recording[], patientId: number | null | undefined): Recording[] {
+  if (!patientId) return items;
+  const own = items.filter((r) => r.patient_id === patientId);
+  return own.length ? own : items;
+}

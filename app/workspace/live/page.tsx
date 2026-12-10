@@ -11,13 +11,13 @@ export default function LivePage() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="LIVE LAB"
+        eyebrow="Live lab"
         title="Watch the pipeline run."
         lede="Three separate sources, never mixed: a stored synthetic session replayed in real time, a real ESP32 once one connects, or the two-node simulator."
         stats={[
-          { label: "SYNTHETIC", value: "Replay of stored output", tone: "violet" },
-          { label: "REAL ESP32", value: "Waits for a device", tone: "amber" },
-          { label: "HARDWARE VALIDATION", value: "Not validated", tone: "amber" },
+          { label: "Synthetic", value: "Replay of stored output", tone: "violet" },
+          { label: "Real ESP32", value: "Waits for a device", tone: "amber" },
+          { label: "Hardware validation", value: "Not validated", tone: "amber" },
         ]}
       />
       <Suspense fallback={<Loading what="the live lab" />}>

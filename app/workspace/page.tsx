@@ -20,27 +20,30 @@ import { useData } from "@/lib/api/DataProvider";
 import { useSessionDetail } from "@/lib/api/useSessionDetail";
 import { MovementOverview } from "@/components/movement/MovementOverview";
 import { PatientMovementView } from "@/components/movement/PatientMovementView";
-import { LatestHero } from "@/components/replay/LatestHero";
+import { KneeHome } from "@/components/overview/KneeHome";
+import { useApi } from "@/lib/api/movement";
+import { pickPatientRecordings, replayApi } from "@/lib/api/replay";
+import { Loading } from "@/components/movement/Bits";
 
 export default function OverviewPage() {
   const { hasMovement, patient } = useData();
   const { role } = useWorkspace();
+  const list = useApi(() => replayApi.recordings(null), []);
+  const items = pickPatientRecordings(list.data?.items ?? [], patient?.id);
+  // Recorded tests with knee data come first: replay, left vs right, trend.
+  if (list.loading && !list.data) return <Loading what="the recorded tests" />;
+  if (items.length) {
+    const own = !patient || items.some((r) => r.patient_id === patient.id);
+    const name = own ? items[0].patient_name ?? patient?.name ?? null : null;
+    return <KneeHome key={patient?.id ?? 0} items={items} patientName={name}
+      note={own ? null : `${patient?.name} has no recorded tests yet, so these are the latest tests from all patients.`} />;
+  }
   // Hardware-v2 records have their own indicators (movement quality,
   // asymmetry, activity); the knee-angle overview below is for v1 sessions.
   if (hasMovement) {
-    return (
-      <>
-        <LatestHero />
-        {role === "physio" ? <MovementOverview /> : patient ? <PatientMovementView patientId={patient.id} variant="detail" /> : null}
-      </>
-    );
+    return role === "physio" ? <MovementOverview /> : patient ? <PatientMovementView patientId={patient.id} variant="detail" /> : null;
   }
-  return (
-    <>
-      <LatestHero />
-      <RecordOverview />
-    </>
-  );
+  return <RecordOverview />;
 }
 
 function RecordOverview() {
@@ -76,7 +79,7 @@ function RecordOverview() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="RECOVERY ENVIRONMENT"
+        eyebrow="Recovery environment"
         title={role === "patient" ? "Where your movement stands today." : "Record overview."}
         lede={
           role === "patient"
@@ -84,10 +87,10 @@ function RecordOverview() {
             : "Latest session with baseline comparison, contribution breakdown and signal state."
         }
         stats={[
-          { label: "INDICATOR", value: `${session.score}/100` },
-          { label: "KNEE ROM", value: `${session.rom}°`, tone: "violet" },
-          { label: "SYMMETRY", value: `${session.symmetry}%`, tone: "teal" },
-          { label: "COVERAGE", value: `${session.coverage}%`, tone: session.coverage < 70 ? "amber" : "cyan" },
+          { label: "Indicator", value: `${session.score}/100` },
+          { label: "Knee ROM", value: `${session.rom}°`, tone: "violet" },
+          { label: "Symmetry", value: `${session.symmetry}%`, tone: "teal" },
+          { label: "Coverage", value: `${session.coverage}%`, tone: session.coverage < 70 ? "amber" : "cyan" },
         ]}
         actions={
           <Link className="button button-small" href="/workspace/live">
@@ -116,28 +119,28 @@ function RecordOverview() {
         </section>
 
         <section className="ov-signature">
-          <span className="eyebrow">MOVEMENT FINGERPRINT</span>
+          <span className="eyebrow">Movement fingerprint</span>
           <MovementFingerprint session={session} compare={baseline} size={300} />
         </section>
 
         <section className="ov-read">
           <div className="ov-block">
-            <span className="eyebrow">WHAT CHANGED</span>
+            <span className="eyebrow">What changed</span>
             <ul>
               {changed.map((line) => <li key={line}>{line}</li>)}
             </ul>
           </div>
           <div className="ov-block ov-matters">
-            <span className="eyebrow">WHAT MATTERS</span>
+            <span className="eyebrow">What matters</span>
             <strong>{matters.heading}</strong>
             <p>{matters.body}</p>
           </div>
           <div className="ov-block ov-focus">
-            <span className="eyebrow">WHAT TO REVIEW</span>
+            <span className="eyebrow">What to review</span>
             <dl>
-              <div><dt className="mono">FOCUS</dt><dd>{focus.area}</dd></div>
-              <div><dt className="mono">OBSERVED</dt><dd>{focus.observed}</dd></div>
-              <div><dt className="mono">DISCUSS</dt><dd>{focus.discuss}</dd></div>
+              <div><dt className="mono">Focus</dt><dd>{focus.area}</dd></div>
+              <div><dt className="mono">Observed</dt><dd>{focus.observed}</dd></div>
+              <div><dt className="mono">Discuss</dt><dd>{focus.discuss}</dd></div>
             </dl>
           </div>
         </section>

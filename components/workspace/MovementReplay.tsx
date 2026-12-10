@@ -111,12 +111,12 @@ export function MovementReplay({ session }: { session: Session }) {
       <div className="replay-stage">
         <BiomechanicsStage state={stateNow} />
         <div className="replay-overlay ov-tl">
-          <span className="mono">PLAYHEAD</span>
+          <span className="mono">Playhead</span>
           <strong className="tabular">{formatClock(time)}</strong>
           <em>of {session.duration}</em>
         </div>
         <div className="replay-overlay ov-tr">
-          <span className="mono">REPETITIONS</span>
+          <span className="mono">Repetitions</span>
           <strong className="tabular">
             {passed.length}
             <small>/{session.reps}</small>

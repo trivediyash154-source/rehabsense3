@@ -9,10 +9,7 @@ import { themeBootScript } from "@/lib/theme";
 import { CookieConsent } from "@/components/ui/CookieConsent";
 // Self-hosted (fontsource, bundled at build): no request to a font CDN, so
 // the app looks the same offline and on a phone hotspot.
-import "@fontsource-variable/syne";
-import "@fontsource-variable/instrument-sans";
-import "@fontsource/ibm-plex-mono/400.css";
-import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource-variable/figtree";
 import "./globals.css";
 import { siteUrl as siteUrl_ } from "@/lib/config.server";
 

@@ -10,27 +10,27 @@ import type { Provenance } from "@/lib/api/movement";
  */
 export const PROVENANCE_BADGE: Record<string, { label: string; tone: string; title: string }> = {
   SYNTHETIC_DEMONSTRATION: {
-    label: "SYNTHETIC DEMO",
+    label: "Synthetic demo",
     tone: "synthetic",
     title: "Synthetic demonstration data: generated movement streamed through the real pipeline. Not patient data, not clinical evidence.",
   },
   PUBLIC_DATASET_REPLAY: {
-    label: "PUBLIC DATASET",
+    label: "Public dataset",
     tone: "replay",
     title: "Public dataset replay: public recordings re-sent through the device pipeline. Not RehabSense hardware data.",
   },
   SIMULATED: {
-    label: "SIMULATOR",
+    label: "Simulator",
     tone: "simulated",
     title: "Simulated sensor stream from the RehabSense simulator. Not physical hardware data.",
   },
   PHYSICAL_REGISTERED: {
-    label: "REAL HARDWARE",
+    label: "Real hardware",
     tone: "physical",
     title: "Registered RehabSense device, authenticated with its own key.",
   },
   PHYSICAL_UNVERIFIED: {
-    label: "UNVERIFIED DEVICE",
+    label: "Unverified device",
     tone: "unverified",
     title: "Not declared simulated, but not a registered device authenticated with its own key.",
   },
@@ -106,7 +106,7 @@ export function DemoBanner() {
     return (
       <button type="button" className="mv-demo-chip" onClick={() => toggle(false)} title="Show what this environment is">
         <FlaskConical size={13} aria-hidden="true" />
-        <span className="mono">SYNTHETIC DEMONSTRATION ENVIRONMENT</span>
+        <span className="mono">Synthetic demonstration environment</span>
       </button>
     );
   }
@@ -114,7 +114,7 @@ export function DemoBanner() {
     <div className="mv-demo-banner" role="note">
       <FlaskConical size={16} aria-hidden="true" />
       <div>
-        <strong className="mono">SYNTHETIC DEMONSTRATION ENVIRONMENT</strong>
+        <strong className="mono">Synthetic demonstration environment</strong>
         <p>
           Data shown here is generated/replayed for research and product demonstration. It is not
           real patient data and does not represent clinical validation.

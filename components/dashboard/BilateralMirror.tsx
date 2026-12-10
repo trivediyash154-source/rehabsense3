@@ -50,7 +50,7 @@ export function BilateralMirror({ current }: { current: Session }) {
     <section className="mirror" aria-labelledby="mirror-title">
       <header className="mirror-head">
         <div>
-          <span className="eyebrow">BILATERAL MIRROR · OLD VS NEW</span>
+          <span className="eyebrow">Bilateral mirror, old vs new</span>
           <h3 id="mirror-title">Watch one movement become another.</h3>
         </div>
         <div className="segmented" role="group" aria-label="Comparison mode">

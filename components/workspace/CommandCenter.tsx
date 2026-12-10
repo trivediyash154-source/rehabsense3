@@ -36,7 +36,7 @@ export function CommandCenter() {
     return (
       <div className="command">
         <section className="cmd-queue" role={rows === null && !loading ? "alert" : undefined}>
-          <span className="eyebrow">PATIENT RECORDS</span>
+          <span className="eyebrow">Patient records</span>
           <h3>
             {loading
               ? "Loading records…"
@@ -73,7 +73,7 @@ export function CommandCenter() {
       <section className="cmd-queue">
         <header>
           <div>
-            <span className="eyebrow">ATTENTION QUEUE</span>
+            <span className="eyebrow">Attention queue</span>
             <h3>{queue.length} of {patients.length} records flagged for review.</h3>
           </div>
           <div className="segmented" role="group" aria-label="Filter records">
@@ -117,7 +117,7 @@ export function CommandCenter() {
         {/* Recent movement across the roster — the queue answers "who", this
             answers "what has been happening at all". */}
         <div className="cmd-recent">
-          <span className="eyebrow">RECENT MOVEMENT</span>
+          <span className="eyebrow">Recent movement</span>
           <div className="cmd-recent-track">
             {patients.map((p) => (
               <div key={p.id} className="cmd-recent-row">
@@ -145,7 +145,7 @@ export function CommandCenter() {
       </section>
 
       <aside className="cmd-detail">
-        <span className="eyebrow">RECORD DETAIL</span>
+        <span className="eyebrow">Record detail</span>
         <div className="cmd-detail-head">
           <span className="cmd-initials is-large">{selected.initials}</span>
           <div>
@@ -159,18 +159,18 @@ export function CommandCenter() {
         </div>
 
         <div className="cmd-metric">
-          <span className="mono">LATEST INDICATOR</span>
+          <span className="mono">Latest indicator</span>
           <strong>{selected.score}<small>/100</small></strong>
           <Spark trend={selected.trend} large />
         </div>
 
         <div className="cmd-observed">
-          <span className="eyebrow">OBSERVED</span>
+          <span className="eyebrow">Observed</span>
           <p>{selected.reason}</p>
         </div>
 
         <div className="cmd-actions">
-          <span className="eyebrow">AVAILABLE IN THIS PROTOTYPE</span>
+          <span className="eyebrow">Available in this prototype</span>
           <ul>
             <li className="is-ready">Open the recorded sessions for this record</li>
             <li className="is-ready">Generate a recovery receipt</li>

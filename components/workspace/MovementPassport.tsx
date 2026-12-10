@@ -32,7 +32,7 @@ export function MovementPassport() {
 
       <header className="passport-head">
         <div>
-          <span className="mono">REHABSENSE · MOVEMENT PASSPORT</span>
+          <span className="mono">Rehabsense, movement passport</span>
           <h2>A record of how this body has been moving.</h2>
           <p className="fine-print">
             {patient
@@ -52,17 +52,17 @@ export function MovementPassport() {
       </header>
 
       <dl className="passport-identity">
-        <div><dt className="mono">RECORD</dt><dd>Demo patient</dd></div>
-        <div><dt className="mono">OPERATED LIMB</dt><dd>Left (illustrative)</dd></div>
-        <div><dt className="mono">PERIOD</dt><dd>{span} days</dd></div>
-        <div><dt className="mono">SESSIONS</dt><dd>{sessions.length}</dd></div>
-        <div><dt className="mono">REPETITIONS</dt><dd>{totalReps}</dd></div>
-        <div><dt className="mono">EXERCISES</dt><dd>{new Set(sessions.map((s) => s.exercise)).size} types</dd></div>
+        <div><dt className="mono">Record</dt><dd>Demo patient</dd></div>
+        <div><dt className="mono">Operated limb</dt><dd>Left (illustrative)</dd></div>
+        <div><dt className="mono">Period</dt><dd>{span} days</dd></div>
+        <div><dt className="mono">Sessions</dt><dd>{sessions.length}</dd></div>
+        <div><dt className="mono">Repetitions</dt><dd>{totalReps}</dd></div>
+        <div><dt className="mono">Exercises</dt><dd>{new Set(sessions.map((s) => s.exercise)).size} types</dd></div>
       </dl>
 
       <div className="passport-body">
         <section className="passport-shape">
-          <span className="eyebrow">MOVEMENT SIGNATURE</span>
+          <span className="eyebrow">Movement signature</span>
           <MovementFingerprint session={latest} compare={baseline} size={280} />
           <p className="fine-print">
             Solid shape: {latest.label}. Ghost: {baseline.label}. The signature is a shape, not
@@ -99,7 +99,7 @@ export function MovementPassport() {
             })}
           </div>
 
-          <span className="eyebrow">TRAJECTORY</span>
+          <span className="eyebrow">Trajectory</span>
           <svg viewBox="0 0 300 70" className="passport-trend" aria-label={`Indicator trajectory: ${trend.join(", ")}`}>
             <path
               className="pp-trend-line"
@@ -118,7 +118,7 @@ export function MovementPassport() {
             ))}
           </svg>
 
-          <span className="eyebrow">PROGRESS EVENTS</span>
+          <span className="eyebrow">Progress events</span>
           <ul className="passport-events">
             {milestones.map((m) => {
               const s = sessions.find((x) => x.id === m.sessionId);
@@ -136,7 +136,7 @@ export function MovementPassport() {
       </div>
 
       <footer className="passport-foot">
-        <span className="mono">RESEARCH PROTOTYPE · ESTIMATED INDICATORS · NOT A MEDICAL DEVICE</span>
+        <span className="mono">Research prototype, estimated indicators, not a medical device</span>
       </footer>
     </article>
   );

@@ -17,12 +17,12 @@ export function DeviceProvenanceView() {
   const physical = devices.filter((d) => d.provenance === "PHYSICAL_REGISTERED");
   return (
     <>
-      <Panel eyebrow="DATA SOURCES" title="Where a recording's samples can come from"
+      <Panel eyebrow="Data sources" title="Where a recording can come from"
         footer="Decided once, at the device handshake, from authentication — never from the data and never from a device name. Only REAL HARDWARE (a registered device with its own key) counts as hardware evidence.">
         <ProvenanceLegend />
       </Panel>
 
-      <Panel eyebrow="DEVICES" title={`${devices.length} known · ${physical.length} registered physical`}>
+      <Panel eyebrow="Devices" title={`${devices.length} boards seen, ${physical.length} registered`}>
         {loading && !data ? <Loading what="devices" /> : error ? <Failure error={error} retry={reload} /> : devices.length === 0 ? (
           <p className="mv-empty">No device has connected yet.</p>
         ) : (

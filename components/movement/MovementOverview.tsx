@@ -42,10 +42,10 @@ function OverviewBody({ data }: { data: Overview }) {
         title="Every record, at a glance."
         lede="Movement quality, asymmetry and activity across the records you can see — each figure read from stored pipeline output, recomputed nowhere."
         stats={[
-          { label: "RECORDS", value: String(k.patients) },
-          { label: "SESSIONS", value: String(k.total_sessions), tone: "violet" },
-          { label: "AVERAGE MQI", value: num(k.average_mqi), tone: "teal" },
-          { label: "NEEDS ATTENTION", value: String(k.needs_attention), tone: "amber" },
+          { label: "Records", value: String(k.patients) },
+          { label: "Sessions", value: String(k.total_sessions), tone: "violet" },
+          { label: "Average MQI", value: num(k.average_mqi), tone: "teal" },
+          { label: "Needs attention", value: String(k.needs_attention), tone: "amber" },
         ]}
         actions={
           <Link className="button button-small" href="/workspace/research">
@@ -57,28 +57,28 @@ function OverviewBody({ data }: { data: Overview }) {
       <ResearchNote synthetic={data.synthetic} />
 
       <KpiGrid>
-        <Kpi label="ACTIVE PATIENTS" value={k.active_patients}
+        <Kpi label="Active patients" value={k.active_patients}
           sub={data.synthetic ? "demonstration records in an ongoing programme" : "in an ongoing programme"} />
-        <Kpi label="SESSIONS THIS WEEK" value={k.sessions_this_week} sub="last 7 days" tone="violet" />
-        <Kpi label="TOTAL SESSIONS" value={k.total_sessions} sub={`${k.sessions_completed} completed and analysed`} tone="blue" />
-        <Kpi label="AVERAGE MOVEMENT QUALITY" value={num(k.average_mqi)} sub="MQI, current per record (research metric)" tone="teal" />
-        <Kpi label="AVERAGE ASYMMETRY" value={num(k.average_asymmetry_pct, 1, "%")} sub="current per record · lower = more alike" tone="violet" />
-        <Kpi label="IMPROVEMENT TREND" value={signed(k.average_mqi_change)} sub="mean MQI change since each record's start" tone={(k.average_mqi_change ?? 0) >= 0 ? "teal" : "coral"} />
-        <Kpi label="STATUS" value={`${k.improving} · ${k.stable} · ${k.needs_attention} · ${k.completed}`}
+        <Kpi label="Sessions this week" value={k.sessions_this_week} sub="last 7 days" tone="violet" />
+        <Kpi label="Total sessions" value={k.total_sessions} sub={`${k.sessions_completed} completed and analysed`} tone="blue" />
+        <Kpi label="Average movement quality" value={num(k.average_mqi)} sub="MQI, current per record (research metric)" tone="teal" />
+        <Kpi label="Average asymmetry" value={num(k.average_asymmetry_pct, 1, "%")} sub="current per record · lower = more alike" tone="violet" />
+        <Kpi label="Improvement trend" value={signed(k.average_mqi_change)} sub="mean MQI change since each record's start" tone={(k.average_mqi_change ?? 0) >= 0 ? "teal" : "coral"} />
+        <Kpi label="Status" value={`${k.improving} · ${k.stable} · ${k.needs_attention} · ${k.completed}`}
           sub="improving · stable · attention · completed" tone="amber" />
-        <Kpi label="EXERCISES PERFORMED" value={k.exercises_performed}
+        <Kpi label="Exercises performed" value={k.exercises_performed}
           sub={Object.keys(data.exercise_counts).map(exerciseLabel).join(", ")} tone="cyan" />
-        <Kpi label="MODEL INFERENCES" value={compact(k.model_inferences)} sub="activity-model windows stored" tone="blue" />
-        <Kpi label="REPETITIONS" value={compact(k.total_repetitions)} sub="detected across both sides" tone="muted" />
+        <Kpi label="Model inferences" value={compact(k.model_inferences)} sub="activity-model windows stored" tone="blue" />
+        <Kpi label="Repetitions" value={compact(k.total_repetitions)} sub="detected across both sides" tone="muted" />
       </KpiGrid>
 
       <div className="mv-grid-2">
-        <Panel eyebrow="COHORT TREND" title="Weekly mean movement quality and asymmetry"
+        <Panel eyebrow="Cohort trend" title="Weekly mean movement quality and asymmetry"
           footer="Each point is the mean of every session recorded that week, across records.">
           <TrendChart data={trend} height={240} domain={[0, 100]}
             series={[{ key: "mqi", label: "Mean MQI", color: c.teal }, { key: "asym", label: "Mean asymmetry %", color: c.violet }]} />
         </Panel>
-        <Panel eyebrow="NEEDS ATTENTION" title={data.needs_attention.length ? `${data.needs_attention.length} record${data.needs_attention.length > 1 ? "s" : ""}` : "Nothing flagged"}
+        <Panel eyebrow="Needs attention" title={data.needs_attention.length ? `${data.needs_attention.length} record${data.needs_attention.length > 1 ? "s" : ""}` : "Nothing flagged"}
           footer={`Rule: ${data.status_rule.NEEDS_ATTENTION}. ${data.status_rule.basis}.`}>
           {data.needs_attention.length === 0 ? (
             <p className="mv-empty">No record meets the attention rule.</p>
@@ -100,7 +100,7 @@ function OverviewBody({ data }: { data: Overview }) {
         </Panel>
       </div>
 
-      <Panel eyebrow="RECORDS" title="Trajectories"
+      <Panel eyebrow="Records" title="Trajectories"
         actions={<Link className="mv-link" href="/workspace/patients">Command centre <ArrowUpRight size={13} /></Link>}>
         <div className="mv-records">
           {data.patients.map((p) => (
@@ -122,7 +122,7 @@ function OverviewBody({ data }: { data: Overview }) {
       </Panel>
 
       <div className="mv-grid-2">
-        <Panel eyebrow="RECENT SESSIONS" title="Latest recordings"
+        <Panel eyebrow="Recent sessions" title="Latest recordings"
           actions={<Link className="mv-link" href="/workspace/sessions">All sessions <ArrowUpRight size={13} /></Link>}>
           <div className="mv-table-wrap">
             <table className="mv-table">
@@ -144,7 +144,7 @@ function OverviewBody({ data }: { data: Overview }) {
             </table>
           </div>
         </Panel>
-        <Panel eyebrow="DATA PROVENANCE" title={`${data.provenance.all_sessions} sessions by source`}
+        <Panel eyebrow="Data provenance" title={`${data.provenance.all_sessions} sessions by source`}
           footer="Only PHYSICAL_REGISTERED data from an authenticated RehabSense device counts as hardware evidence.">
           <ul className="mv-bars">
             {Object.entries(data.provenance.sessions).map(([p, n]) => (

@@ -54,7 +54,7 @@ export function RecoveryJourney({
     <section className="journey" aria-labelledby="rj-title">
       <header className="rj-head">
         <div>
-          <span className="eyebrow">RECOVERY JOURNEY</span>
+          <span className="eyebrow">Recovery journey</span>
           <h3 id="rj-title">Every session, on one path.</h3>
         </div>
         <p className="fine-print">

@@ -12,20 +12,19 @@ export default function DevicesPage() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="DEVICE EXPLORER"
-        title="The assembly, and the path its signal takes."
-        lede="A conceptual sensing node: rotate it, separate the layers, and select a component to see its role in the chain."
+        eyebrow="Devices"
+        title="The boards, and what is inside them"
+        lede="Every board that has sent data, where a recording can come from, and an exploded view of one knee module: one ESP32, two motion sensors and a heel pad per leg."
         stats={[
-          { label: "NODES", value: "2 · one per limb" },
-          { label: "IMUS PER NODE", value: "2", tone: "violet" },
-          { label: "HARDWARE", value: "Conceptual", tone: "amber" },
+          { label: "Boards", value: "One per leg" },
+          { label: "Sensors per board", value: "2 motion, 1 heel", tone: "violet" },
         ]}
       />
       {authenticated && <DeviceProvenanceView />}
       <DeviceExplorer />
 
       <section className="dv-future">
-        <span className="eyebrow">FUTURE DEVICE CAPABILITIES</span>
+        <span className="eyebrow">Future device capabilities</span>
         <ul>
           <li>Battery health per node <em>future</em></li>
           <li>Firmware version and update <em>future</em></li>

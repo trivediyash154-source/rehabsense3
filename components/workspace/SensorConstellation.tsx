@@ -54,7 +54,7 @@ export function SensorConstellation({ session }: { session: Session }) {
     <section className="constellation" aria-labelledby="cn-title">
       <header className="cn-head">
         <div>
-          <span className="eyebrow">SENSOR CONSTELLATION</span>
+          <span className="eyebrow">Sensor constellation</span>
           <h3 id="cn-title">Sensor to insight, as one connected system.</h3>
         </div>
         {selected && (

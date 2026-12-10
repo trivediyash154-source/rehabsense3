@@ -11,9 +11,25 @@ import { whatChanged } from "@/lib/demo-data";
 import { useData } from "@/lib/api/DataProvider";
 import { NO_VALUE, allPresent } from "@/lib/format";
 import { PatientMovementView } from "@/components/movement/PatientMovementView";
+import { TestProgress } from "@/components/progress/TestProgress";
+import { Loading } from "@/components/movement/Bits";
+import { useApi } from "@/lib/api/movement";
+import { replayApi } from "@/lib/api/replay";
 
 export default function ProgressPage() {
   const { hasMovement, patient } = useData();
+  const list = useApi(() => replayApi.recordings(null), []);
+  const own = (list.data?.items ?? []).filter((r) => !patient || r.patient_id === patient.id);
+  if (list.loading && !list.data) return <Loading what="the recorded tests" />;
+  // Recorded knee tests first: how each leg and the balance between them changed.
+  if (own.length) {
+    return (
+      <>
+        <TestProgress items={own} />
+        {hasMovement && patient ? <PatientMovementView patientId={patient.id} variant="progress" embedded /> : null}
+      </>
+    );
+  }
   // Hardware-v2 records: movement quality, asymmetry and activity over time.
   if (hasMovement && patient) return <PatientMovementView patientId={patient.id} variant="progress" />;
   return <KneeAngleProgress />;
@@ -29,15 +45,15 @@ function KneeAngleProgress() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="RECOVERY JOURNEY"
-        title="Progress is a shape, not a number."
-        lede="Move through the recorded period and watch every view follow — the traces, the signature, the comparison and the metrics."
+        eyebrow="Progress"
+        title="How recovery has moved"
+        lede="Move through the recorded period and every view below follows: the traces, the signature, the comparison and the numbers."
         stats={[
-          { label: "PERIOD", value: `${sessions.length} sessions` },
-          { label: "BASELINE", value: `${baseline.score}/100`, tone: "violet" },
-          { label: "CURRENT", value: `${session.score}/100`, tone: "teal" },
+          { label: "Period", value: `${sessions.length} sessions` },
+          { label: "Baseline", value: `${baseline.score}/100`, tone: "violet" },
+          { label: "Current", value: `${session.score}/100`, tone: "teal" },
           {
-            label: "CHANGE",
+            label: "Change",
             // Only a comparison when both ends were actually scored.
             value: allPresent(session.score, baseline?.score)
               ? `${session.score! - baseline.score! >= 0 ? "+" : ""}${session.score! - baseline.score!}`
@@ -63,11 +79,11 @@ function KneeAngleProgress() {
 
       <div className="pg-split">
         <section className="pg-signature">
-          <span className="eyebrow">SIGNATURE VS BASELINE</span>
+          <span className="eyebrow">Signature vs baseline</span>
           <MovementFingerprint session={session} compare={baseline} size={320} />
         </section>
         <section className="pg-changed">
-          <span className="eyebrow">WHAT CHANGED</span>
+          <span className="eyebrow">What changed</span>
           <ul>
             {changed.map((l) => <li key={l}>{l}</li>)}
           </ul>

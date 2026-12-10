@@ -1,5 +1,6 @@
 "use client";
 
+import { sentence } from "@/lib/sentence";
 import {
   createContext,
   useCallback,
@@ -47,12 +48,12 @@ import { storePreference } from "@/lib/consent";
  * describe the data, not the connection.
  */
 const MODE_LABEL: Record<string, string> = {
-  loading: "CHECKING FOR RECORDED DATA…",
-  live: "LIVE BACKEND DATA",
-  empty: "NO RECORDED SESSIONS YET",
-  unauthenticated: "NOT SIGNED IN",
-  offline: "API UNAVAILABLE",
-  illustrative: "ILLUSTRATIVE DATA · NOT RECORDED",
+  loading: "Checking for recorded data…",
+  live: "Recorded data",
+  empty: "No recorded sessions yet",
+  unauthenticated: "Not signed in",
+  offline: "Server not reachable",
+  illustrative: "Example data, not recorded",
 };
 
 const MODE_HINT: Record<string, string> = {
@@ -65,10 +66,10 @@ const MODE_HINT: Record<string, string> = {
 };
 
 const ACCOUNT_ROLE_LABEL: Record<string, string> = {
-  PATIENT: "PATIENT ACCOUNT",
-  PHYSIOTHERAPIST: "CLINICIAN ACCOUNT",
-  TECHNICIAN: "TECHNICIAN ACCOUNT",
-  ADMIN: "ADMIN ACCOUNT",
+  PATIENT: "Patient account",
+  PHYSIOTHERAPIST: "Clinician account",
+  TECHNICIAN: "Technician account",
+  ADMIN: "Admin account",
 };
 
 /* ------------------------------------------------------------------ *
@@ -214,9 +215,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   // never announced as plain "live backend data".
   const sourceText =
     sourceLabel === "SYNTHETIC_DEMONSTRATION"
-      ? "SYNTHETIC DEMONSTRATION DATA"
+      ? "Synthetic demonstration data"
       : sourceLabel === "PUBLIC_DATASET_REPLAY"
-        ? "PUBLIC DATASET REPLAY"
+        ? "Public dataset replay"
         : MODE_LABEL[mode];
   const sourceHint =
     sourceLabel === "SYNTHETIC_DEMONSTRATION"
@@ -338,7 +339,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             </span>
             {patients.length > 1 && (
               <label className="ws-patient-pick">
-                <span className="mono">RECORD</span>
+                <span className="mono">Patient</span>
                 <select
                   value={patient?.id ?? ""}
                   onChange={(e) => selectPatient(Number(e.target.value))}
@@ -358,8 +359,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <span>
                 <strong>{session.label}</strong>
                 <small>
-                  {patient ? `${patient.name} · ` : ""}
-                  {session.dayLabel} · {session.date}
+                  {patient ? `${patient.name}, ` : ""}
+                  {session.dayLabel}, {session.date}
                 </small>
               </span>
               <button
@@ -380,27 +381,27 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <span className="ws-live-dot" aria-hidden="true" />
             <span className="mono">
               {sessions.length > 0
-                ? `${session.reps} REPS · COVERAGE ${session.coverage}% · ${session.confidence.toUpperCase()} CONFIDENCE · ${session.date}`
+                ? `${session.reps} reps, ${session.coverage}% coverage, ${session.date}`
                 : hasMovement
-                  ? `${movementCount} MOVEMENT SESSIONS · PROTOCOL v2 · ${patient?.name?.toUpperCase() ?? ""}`
-                  : "NO SESSION SELECTED"}
+                  ? `${movementCount} sessions recorded${patient?.name ? ` for ${patient.name}` : ""}`
+                  : "No session selected"}
             </span>
             {liveSessionId != null && (
               /* A stream keeps running when the user leaves the lab; say so
                  and offer the way back rather than stranding it. */
               <Link href="/workspace/live" className="ws-live-chip mono">
                 <span className="ws-live-pulse" aria-hidden="true" />
-                SESSION {liveSessionId} STREAMING
+                Session {liveSessionId} streaming
               </Link>
             )}
             {simulated && (
               <span className="ws-status-note mono" title="Every session shown was recorded from the simulator, not from physical hardware.">
-                SIMULATED SENSOR STREAM
+                Simulated sensor data
               </span>
             )}
             {skipped.length > 0 && (
               <span className="ws-status-note mono" title="These sessions were recorded but produced no analysable movement, so they are not charted.">
-                {skipped.length} SESSION{skipped.length > 1 ? "S" : ""} WITHOUT USABLE SIGNAL
+                {skipped.length} session{skipped.length > 1 ? "s" : ""} without usable signal
               </span>
             )}
           </div>
@@ -433,7 +434,7 @@ export function WorkspaceHeader({
   return (
     <header className="ws-head">
       <div className="ws-head-copy">
-        <span className="eyebrow">{eyebrow}</span>
+        <span className="eyebrow">{sentence(eyebrow)}</span>
         <h1>{title}</h1>
         {lede && <p className="lede">{lede}</p>}
       </div>
@@ -441,8 +442,8 @@ export function WorkspaceHeader({
         <dl className="ws-head-stats">
           {stats.map((s) => (
             <div key={s.label} className={`tone-${s.tone ?? "cyan"}`}>
-              <dt className="mono">{s.label}</dt>
-              <dd>{s.value}</dd>
+              <dt className="mono">{sentence(s.label)}</dt>
+              <dd>{sentence(s.value)}</dd>
             </div>
           ))}
         </dl>

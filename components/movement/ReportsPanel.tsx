@@ -33,10 +33,10 @@ export function ReportRow({ r }: { r: ReportItem }) {
       <div className="mv-report-copy">
         <strong>{r.title ?? (r.kind === "MOVEMENT_PROGRESS" ? "Movement progress report" : r.kind.replace(/_/g, " ").toLowerCase())}</strong>
         <span className="fine-print">
-          {r.patient_name ?? `Record ${r.patient_id}`} · report {r.id} · generated {dateTime(r.generated_at)}
-          {r.sessions != null ? ` · ${r.sessions} sessions` : ""}
+          {r.patient_name ?? `Record ${r.patient_id}`}, made {dateTime(r.generated_at)}
+          {r.sessions != null ? `, ${r.sessions} sessions` : ""}
           {r.period_days ? ` over ${r.period_days} days` : ""}
-          {r.status_label ? ` · ${STATUS_LABEL[r.status_label] ?? r.status_label}` : ""}
+          {r.status_label ? `, ${(STATUS_LABEL[r.status_label] ?? r.status_label).toLowerCase()}` : ""}
         </span>
         {failure && <span className="fine-print mv-error">{failure}</span>}
       </div>
@@ -53,7 +53,7 @@ export function ReportRow({ r }: { r: ReportItem }) {
           </button>
         </div>
       ) : (
-        <span className="fine-print">{r.status.toLowerCase()} · no PDF rendering for this kind</span>
+        <span className="fine-print">{r.status.toLowerCase()}, no PDF for this kind</span>
       )}
     </li>
   );
@@ -84,7 +84,7 @@ export function ReportsPanel({ patientId, patientName }: { patientId?: number | 
   const items = (data?.items ?? []).filter((r) => r.kind === "MOVEMENT_PROGRESS" || !patientId);
   return (
     <Panel
-      eyebrow="REPORTS"
+      eyebrow="Reports"
       title={patientName ? `Reports for ${patientName}` : "Stored reports"}
       actions={patientId ? (
         <button type="button" className="button button-small" onClick={() => void generate()} disabled={generating}>
@@ -92,10 +92,10 @@ export function ReportsPanel({ patientId, patientName }: { patientId?: number | 
           {generating ? "Generating…" : "Generate report"}
         </button>
       ) : undefined}
-      footer="Every PDF states its data provenance and carries “RehabSense is a research prototype and not a medical device.” on each page. Reports are frozen snapshots: later sessions need a new report."
+      footer="Each PDF says where its data came from and that RehabSense is a research prototype, not a medical device. A report is a snapshot: tests recorded later need a new report (one is made automatically when both legs of a test end)."
     >
       {loading && !data ? <Loading what="reports" /> : error ? <Failure error={error} retry={reload} /> : items.length === 0 ? (
-        <p className="mv-empty">No reports yet{patientId ? " — generate one from the stored sessions." : "."}</p>
+        <p className="mv-empty">No reports yet{patientId ? ". Press Generate report to make one from the stored tests." : "."}</p>
       ) : (
         <ul className="mv-reports">
           {items.map((r) => <ReportRow key={r.id} r={r} />)}

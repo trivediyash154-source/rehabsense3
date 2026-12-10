@@ -92,7 +92,7 @@ export function ComparisonReceipt({
       <article className="rc">
         <header className="rc-top">
           <div>
-            <span className="eyebrow">RECOVERY RECEIPT</span>
+            <span className="eyebrow">Recovery receipt</span>
             <h2>What changed between two recorded sessions.</h2>
           </div>
           <div className="rc-top-actions">
@@ -109,7 +109,7 @@ export function ComparisonReceipt({
         {/* ---- which two sessions (§26 selection) ---- */}
         <div className="rc-pick">
           <label>
-            <span className="mono">BASELINE</span>
+            <span className="mono">Baseline</span>
             <select value={baselineId ?? ""} onChange={(e) => setBaselineId(e.target.value ? Number(e.target.value) : null)}>
               <option value="">First recorded session</option>
               {sessions.map((s) => (
@@ -119,7 +119,7 @@ export function ComparisonReceipt({
           </label>
           <ArrowRight size={16} aria-hidden="true" className="rc-arrow" />
           <label>
-            <span className="mono">COMPARED WITH</span>
+            <span className="mono">Compared with</span>
             <select value={currentId ?? ""} onChange={(e) => setCurrentId(e.target.value ? Number(e.target.value) : null)}>
               <option value="">Most recent session</option>
               {sessions.map((s) => (
@@ -138,17 +138,17 @@ export function ComparisonReceipt({
           <>
             {/* ---- identity band ---- */}
             <dl className="rc-identity">
-              <div><dt className="mono">RECORD</dt><dd>{patientName ?? `Patient ${comparison.patient_id}`}</dd></div>
-              <div><dt className="mono">EXERCISE</dt><dd>{exerciseLabels[c.exercise_type as ExerciseType] ?? c.exercise_type}</dd></div>
-              <div><dt className="mono">BASELINE</dt><dd>{b.day_label ?? "—"}</dd></div>
-              <div><dt className="mono">CURRENT</dt><dd>{c.day_label ?? "—"}</dd></div>
-              <div><dt className="mono">SPAN</dt><dd>{comparison.elapsed_days ?? 0} days</dd></div>
-              <div><dt className="mono">ANALYTICS</dt><dd className="mono">{comparison.analytics_version ?? "—"}</dd></div>
+              <div><dt className="mono">Record</dt><dd>{patientName ?? `Patient ${comparison.patient_id}`}</dd></div>
+              <div><dt className="mono">Exercise</dt><dd>{exerciseLabels[c.exercise_type as ExerciseType] ?? c.exercise_type}</dd></div>
+              <div><dt className="mono">Baseline</dt><dd>{b.day_label ?? "—"}</dd></div>
+              <div><dt className="mono">Current</dt><dd>{c.day_label ?? "—"}</dd></div>
+              <div><dt className="mono">Span</dt><dd>{comparison.elapsed_days ?? 0} days</dd></div>
+              <div><dt className="mono">Analytics</dt><dd className="mono">{comparison.analytics_version ?? "—"}</dd></div>
             </dl>
 
             {/* ---- the comparison itself ---- */}
             <section className="rc-block">
-              <span className="eyebrow">WHAT CHANGED</span>
+              <span className="eyebrow">What changed</span>
               <ul className="rc-rows">
                 {ROW_ORDER.map((key) => {
                   const d = comparison.deltas[key];
@@ -182,7 +182,7 @@ export function ComparisonReceipt({
 
             {/* ---- bilateral: the thing this product is actually about ---- */}
             <section className="rc-block">
-              <span className="eyebrow">BILATERAL PEAK FLEXION</span>
+              <span className="eyebrow">Bilateral peak flexion</span>
               <div className="rc-limbs">
                 {(["baseline", "current"] as const).map((which) => {
                   const s = which === "baseline" ? b : c;
@@ -243,19 +243,19 @@ export function ComparisonReceipt({
             {/* ---- narrative + confidence ---- */}
             <div className="rc-split">
               <section className="rc-block">
-                <span className="eyebrow">WHAT MATTERS</span>
+                <span className="eyebrow">What matters</span>
                 <ul className="rc-summary">
                   {(comparison.summary ?? []).map((line) => <li key={line}>{line}</li>)}
                 </ul>
               </section>
               <section className="rc-block">
-                <span className="eyebrow">DATA CONFIDENCE</span>
+                <span className="eyebrow">Data confidence</span>
                 <dl className="rc-conf">
-                  <div><dt className="mono">BASELINE</dt><dd>{metric(b.confidence, "%")} · {b.confidence_band ?? "—"}</dd></div>
-                  <div><dt className="mono">CURRENT</dt><dd>{metric(c.confidence, "%")} · {c.confidence_band ?? "—"}</dd></div>
-                  <div><dt className="mono">COVERAGE</dt><dd>{metric(c.coverage_pct, "%")}</dd></div>
-                  <div><dt className="mono">REPETITIONS</dt><dd>{b.repetitions ?? "—"} → {c.repetitions ?? "—"}</dd></div>
-                  <div><dt className="mono">SOURCE</dt><dd>{c.mode === "SIMULATED" ? "Simulated stream" : c.mode === "LIVE" ? "Connected device" : "Unknown"}</dd></div>
+                  <div><dt className="mono">Baseline</dt><dd>{metric(b.confidence, "%")} · {b.confidence_band ?? "—"}</dd></div>
+                  <div><dt className="mono">Current</dt><dd>{metric(c.confidence, "%")} · {c.confidence_band ?? "—"}</dd></div>
+                  <div><dt className="mono">Coverage</dt><dd>{metric(c.coverage_pct, "%")}</dd></div>
+                  <div><dt className="mono">Repetitions</dt><dd>{b.repetitions ?? "—"} → {c.repetitions ?? "—"}</dd></div>
+                  <div><dt className="mono">Source</dt><dd>{c.mode === "SIMULATED" ? "Simulated stream" : c.mode === "LIVE" ? "Connected device" : "Unknown"}</dd></div>
                 </dl>
               </section>
             </div>

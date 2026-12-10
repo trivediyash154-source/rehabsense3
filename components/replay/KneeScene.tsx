@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Environment, Grid, Html, Lightformer, OrbitControls, RoundedBox } from "@react-three/drei";
+import { ContactShadows, Environment, Html, Lightformer, OrbitControls, RoundedBox } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -39,15 +39,34 @@ const VIEWS: Record<CameraView, [number, number, number]> = {
   "three-quarter": [2.05, 1.3, 2.05],
 };
 
-export type ScenePalette = { left: string; right: string; idle: string; bone: string; floor: string; grid: string; ink: string };
+export type ScenePalette = {
+  left: string; right: string; idle: string; bone: string; floor: string; grid: string; ink: string; skin: string; cloth: string;
+};
 
 export function scenePalette(theme: "light" | "dark"): ScenePalette {
   return theme === "light"
-    ? { left: "#2350ff", right: "#e8166b", idle: "#aab4d4", bone: "#f6f8ff", floor: "#e6ecf8", grid: "#b9c6e6", ink: "#0d1433" }
-    : { left: "#5b93ff", right: "#ff63ad", idle: "#4a5384", bone: "#e9edff", floor: "#070a1c", grid: "#2a3370", ink: "#f3f5ff" };
+    ? { left: "#2f6fed", right: "#e0507a", idle: "#b4bdcc", bone: "#ffffff", floor: "#ffffff", grid: "#dfe5ef", ink: "#172033", skin: "#f3f5fa", cloth: "#2b3448" }
+    : { left: "#6a9dff", right: "#ff86a6", idle: "#4b5873", bone: "#eef2f8", floor: "#1a2336", grid: "#2b3750", ink: "#eef2f8", skin: "#d9e0ee", cloth: "#0f1626" };
 }
 
 const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v));
+
+/** A limb shaped like a leg: a lathe profile along +Y, centred on 0, closed at both ends. */
+function limbGeometry(length: number, radii: [number, number][]) {
+  const h = length / 2;
+  const pts = [new THREE.Vector2(0, -h - 0.012)];
+  for (const [t, r] of radii) pts.push(new THREE.Vector2(r, -h + t * length));
+  pts.push(new THREE.Vector2(0, h + 0.012));
+  const g = new THREE.LatheGeometry(pts, 40);
+  g.computeVertexNormals();
+  return g;
+}
+// (position along the segment from its lower end, radius)
+const THIGH_PROFILE: [number, number][] = [[0, 0.03], [0.04, 0.05], [0.2, 0.054], [0.55, 0.066], [0.85, 0.074], [0.97, 0.064], [1, 0.04]];
+const SHANK_PROFILE: [number, number][] = [[0, 0.026], [0.05, 0.034], [0.3, 0.038], [0.62, 0.054], [0.8, 0.052], [0.96, 0.046], [1, 0.03]];
+const THIGH_STRAP_R = 0.067;
+const SHANK_STRAP_R = 0.05;
+
 const DEG = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -77,7 +96,8 @@ function pose(side: Side, motion: LegMotion | undefined, time: number): LegPose 
   return { ankle, knee, hip, kneeDeg: s.knee };
 }
 
-function Leg({ side, motion, timeRef, palette, operated, poses }: {
+function Leg({ side, motion, timeRef, palette, operated, poses, labels }: {
+  labels: boolean;
   side: Side;
   motion?: LegMotion;
   timeRef: MutableRefObject<number>;
@@ -104,7 +124,9 @@ function Leg({ side, motion, timeRef, palette, operated, poses }: {
   }, []);
   const trail = useRef<THREE.Vector3[]>([]);
   const frame = useRef(0);
-  const arcGeo = useMemo(() => new THREE.RingGeometry(0.075, 0.093, 64, 1, 0, Math.PI), []);
+  const arcGeo = useMemo(() => new THREE.RingGeometry(0.105, 0.118, 64, 1, 0, Math.PI), []);
+  const fanGeo = useMemo(() => new THREE.RingGeometry(0.0, 0.105, 64, 1, 0, Math.PI), []);
+  const fan = useRef<THREE.Mesh>(null);
 
   useFrame(() => {
     const p = pose(side, motion, timeRef.current);
@@ -114,13 +136,17 @@ function Leg({ side, motion, timeRef, palette, operated, poses }: {
     knee.current?.position.copy(p.knee);
     hip.current?.position.copy(p.hip);
     foot.current?.position.set(p.ankle.x, 0.035, 0.07);
-    // Sensor pods sit on the front of each segment, a third of the way down.
-    for (const [pod, a, b] of [[thighPod.current, p.hip, p.knee], [shankPod.current, p.knee, p.ankle]] as const) {
+    // Sensor straps wrap each segment just above and below the knee; the
+    // pod sits on the front of the strap, as on the real legs.
+    for (const [pod, a, b, at] of [[thighPod.current, p.knee, p.hip, 0.3], [shankPod.current, p.knee, p.ankle, 0.3]] as const) {
       if (!pod) continue;
       const dir = new THREE.Vector3().subVectors(b, a);
-      pod.position.copy(a).addScaledVector(dir, 0.42);
-      pod.quaternion.setFromUnitVectors(UP, dir.clone().normalize().negate());
-      pod.translateZ(0.06);
+      pod.position.copy(a).addScaledVector(dir, at);
+      const axis = dir.clone().normalize();
+      // Torus axis (local Z) along the segment, local Y pointing forward (+Z world).
+      const fwd = new THREE.Vector3(0, 0, 1).projectOnPlane(axis).normalize();
+      const m = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(fwd, axis), fwd, axis);
+      pod.quaternion.setFromRotationMatrix(m);
     }
     // Knee arc between the thigh's line and the shank, in the leg's plane.
     if (arc.current) {
@@ -138,8 +164,14 @@ function Leg({ side, motion, timeRef, palette, operated, poses }: {
       arc.current.rotateZ(start);
       arcGeo.setDrawRange(0, segs * 6);
       arc.current.visible = motion != null && segs > 1;
+      if (fan.current) {
+        fan.current.position.copy(arc.current.position);
+        fan.current.quaternion.copy(arc.current.quaternion);
+        fanGeo.setDrawRange(0, segs * 6);
+        fan.current.visible = arc.current.visible;
+      }
     }
-    if (labelAnchor.current) labelAnchor.current.position.copy(p.knee).add(new THREE.Vector3(0, 0.02, 0.16));
+    if (labelAnchor.current) labelAnchor.current.position.copy(p.knee).add(new THREE.Vector3(side === "LEFT" ? 0.07 : -0.07, 0.05, 0.17));
     if (label.current) {
       label.current.textContent = p.kneeDeg == null ? "" : `${Math.round(p.kneeDeg)}°`;
     }
@@ -155,44 +187,56 @@ function Leg({ side, motion, timeRef, palette, operated, poses }: {
     }
   });
 
-  const glow = operated ? 0.55 : 0.28;
+  const tint = useMemo(() => new THREE.Color(palette.skin).lerp(new THREE.Color(color), motion ? 0.28 : 0.1), [palette.skin, color, motion]);
+  const thighGeo = useMemo(() => limbGeometry(THIGH, THIGH_PROFILE), []);
+  const shankGeo = useMemo(() => limbGeometry(SHANK, SHANK_PROFILE), []);
+  const skin = (
+    <meshPhysicalMaterial color={tint} roughness={0.5} metalness={0} clearcoat={0.35} clearcoatRoughness={0.5}
+      sheen={0.8} sheenColor={color} sheenRoughness={0.6} />
+  );
   return (
     <group>
-      <mesh ref={thigh} castShadow userData={{ baseLength: THIGH }}>
-        <capsuleGeometry args={[0.058, THIGH - 0.04, 8, 20]} />
-        <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={glow} roughness={0.28}
-          metalness={0.1} clearcoat={1} clearcoatRoughness={0.25} transparent opacity={0.94} />
-      </mesh>
-      <mesh ref={shank} castShadow userData={{ baseLength: SHANK }}>
-        <capsuleGeometry args={[0.048, SHANK - 0.04, 8, 20]} />
-        <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={glow * 0.85} roughness={0.3}
-          metalness={0.1} clearcoat={1} clearcoatRoughness={0.25} transparent opacity={0.94} />
-      </mesh>
+      <mesh ref={thigh} castShadow receiveShadow userData={{ baseLength: THIGH }} geometry={thighGeo}>{skin}</mesh>
+      <mesh ref={shank} castShadow receiveShadow userData={{ baseLength: SHANK }} geometry={shankGeo}>{skin}</mesh>
       <mesh ref={knee} castShadow>
-        <sphereGeometry args={[0.066, 32, 32]} />
-        <meshStandardMaterial color={palette.bone} roughness={0.35} emissive={color} emissiveIntensity={0.18} />
+        <sphereGeometry args={[0.05, 32, 32]} />
+        <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={operated ? 0.55 : 0.3} roughness={0.25} clearcoat={1} />
       </mesh>
+      {motion && operated && <KneeHalo kneeRef={knee} color={color} />}
       <mesh ref={hip}>
-        <sphereGeometry args={[0.07, 32, 32]} />
-        <meshStandardMaterial color={palette.bone} roughness={0.4} />
+        <sphereGeometry args={[0.066, 32, 32]} />
+        <meshStandardMaterial color={palette.cloth} roughness={0.7} />
       </mesh>
       <group ref={foot}>
-        <RoundedBox args={[0.1, 0.07, 0.25]} radius={0.03} smoothness={4} castShadow>
-          <meshStandardMaterial color={palette.bone} roughness={0.5} />
+        <RoundedBox args={[0.095, 0.07, 0.24]} radius={0.034} smoothness={5} castShadow>
+          <meshStandardMaterial color={palette.cloth} roughness={0.55} />
         </RoundedBox>
+        <mesh position={[0, -0.03, 0]}>
+          <boxGeometry args={[0.1, 0.012, 0.245]} />
+          <meshStandardMaterial color={palette.bone} roughness={0.6} />
+        </mesh>
       </group>
       {motion &&
-        [thighPod, shankPod].map((ref, i) => (
-          <group key={i} ref={ref}>
-            <RoundedBox args={[0.07, 0.09, 0.024]} radius={0.01} smoothness={3}>
-              <meshStandardMaterial color="#0c1030" roughness={0.3} metalness={0.4} />
-            </RoundedBox>
-            <mesh position={[0, 0.025, 0.014]}>
-              <sphereGeometry args={[0.009, 12, 12]} />
-              <meshBasicMaterial color={color} toneMapped={false} />
+        ([[thighPod, THIGH_STRAP_R], [shankPod, SHANK_STRAP_R]] as const).map(([ref, rad], i) => (
+          <group key={i} ref={ref} userData={{ radius: rad }}>
+            <mesh>
+              <torusGeometry args={[rad + 0.002, 0.009, 12, 48]} />
+              <meshStandardMaterial color={palette.cloth} roughness={0.6} />
             </mesh>
+            <group position={[0, rad + 0.012, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <RoundedBox args={[0.064, 0.05, 0.022]} radius={0.009} smoothness={3}>
+                <meshStandardMaterial color={palette.cloth} roughness={0.35} metalness={0.3} />
+              </RoundedBox>
+              <mesh position={[0.018, 0.012, 0.012]}>
+                <sphereGeometry args={[0.006, 12, 12]} />
+                <meshBasicMaterial color={color} toneMapped={false} />
+              </mesh>
+            </group>
           </group>
         ))}
+      <mesh ref={fan} geometry={fanGeo}>
+        <meshBasicMaterial color={color} transparent opacity={0.22} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
+      </mesh>
       <mesh ref={arc} geometry={arcGeo}>
         <meshBasicMaterial color={color} transparent opacity={0.85} side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
@@ -202,7 +246,7 @@ function Leg({ side, motion, timeRef, palette, operated, poses }: {
           <lineBasicMaterial color={color} transparent opacity={0.5} />
         </line>
       )}
-      {motion && (
+      {motion && labels && (
         <group ref={labelAnchor}>
           <Html center distanceFactor={1.6} zIndexRange={[20, 0]}>
             <div ref={label} className={`kz-label kz-label-${side.toLowerCase()}`} />
@@ -213,20 +257,41 @@ function Leg({ side, motion, timeRef, palette, operated, poses }: {
   );
 }
 
+/** A slow pulse around the operated knee, so it is easy to find. */
+function KneeHalo({ kneeRef, color }: { kneeRef: React.RefObject<THREE.Mesh | null>; color: string }) {
+  const ring = useRef<THREE.Mesh>(null);
+  useFrame(({ clock, camera }) => {
+    if (!ring.current || !kneeRef.current) return;
+    ring.current.position.copy(kneeRef.current.position);
+    ring.current.quaternion.copy(camera.quaternion);
+    const t = (clock.elapsedTime % 1.8) / 1.8;
+    ring.current.scale.setScalar(1 + t * 0.9);
+    (ring.current.material as THREE.MeshBasicMaterial).opacity = 0.45 * (1 - t);
+  });
+  return (
+    <mesh ref={ring}>
+      <ringGeometry args={[0.06, 0.068, 48]} />
+      <meshBasicMaterial color={color} transparent opacity={0.4} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
 function Pelvis({ poses, palette }: { poses: MutableRefObject<Record<Side, LegPose | null>>; palette: ScenePalette }) {
-  const bar = useRef<THREE.Mesh>(null);
+  const block = useRef<THREE.Group>(null);
+  const X = useMemo(() => new THREE.Vector3(1, 0, 0), []);
   useFrame(() => {
     const l = poses.current.LEFT;
     const r = poses.current.RIGHT;
-    if (!l || !r) return;
-    if (bar.current) placeSegment(bar.current, l.hip, r.hip);
+    if (!l || !r || !block.current) return;
+    // Shorts: a rounded block across both hips that tilts when the hips sit at different heights.
+    block.current.position.copy(l.hip).add(r.hip).multiplyScalar(0.5);
+    block.current.quaternion.setFromUnitVectors(X, new THREE.Vector3().subVectors(l.hip, r.hip).normalize());
   });
   return (
-    <group>
-      <mesh ref={bar} userData={{ baseLength: 2 * HIP_X }} castShadow>
-        <capsuleGeometry args={[0.06, 2 * HIP_X, 8, 16]} />
-        <meshStandardMaterial color={palette.bone} roughness={0.45} />
-      </mesh>
+    <group ref={block}>
+      <RoundedBox args={[2 * HIP_X + 0.17, 0.17, 0.19]} radius={0.07} smoothness={5} position={[0, 0.03, -0.005]} castShadow>
+        <meshStandardMaterial color={palette.cloth} roughness={0.75} />
+      </RoundedBox>
     </group>
   );
 }
@@ -253,7 +318,8 @@ function CameraRig({ view, autoRotate }: { view: CameraView; autoRotate: boolean
   );
 }
 
-export default function KneeScene({ legs, timeRef, operated, theme, view = "three-quarter", autoRotate = false, bloom = true }: {
+export default function KneeScene({ legs, timeRef, operated, theme, view = "three-quarter", autoRotate = false, bloom = true, labels = true }: {
+  labels?: boolean;
   legs: Partial<Record<Side, LegMotion>>;
   timeRef: MutableRefObject<number>;
   operated: Side | null;
@@ -268,23 +334,32 @@ export default function KneeScene({ legs, timeRef, operated, theme, view = "thre
     <Canvas shadows dpr={[1, 2]} camera={{ position: VIEWS[view], fov: 38, near: 0.05, far: 40 }}
       gl={{ antialias: true, alpha: true }}
       fallback={<div className="kz-fallback">This browser cannot draw 3D (WebGL is off).</div>}>
-      <ambientLight intensity={theme === "light" ? 0.7 : 0.35} />
+      <hemisphereLight args={[theme === "light" ? "#ffffff" : "#c9d6ff", theme === "light" ? "#dfe6f2" : "#141b2c", theme === "light" ? 0.9 : 0.55]} />
       <directionalLight position={[2.5, 4, 2]} intensity={theme === "light" ? 1.6 : 1.1} castShadow
         shadow-mapSize={[1024, 1024]} />
-      <pointLight position={[1.5, 0.8, 1]} intensity={4} color={palette.left} distance={5} />
-      <pointLight position={[-1.5, 0.8, 1]} intensity={4} color={palette.right} distance={5} />
+      <pointLight position={[1.5, 0.8, 1]} intensity={theme === "light" ? 1.5 : 3} color={palette.left} distance={5} />
+      <pointLight position={[-1.5, 0.8, 1]} intensity={theme === "light" ? 1.5 : 3} color={palette.right} distance={5} />
       <Environment resolution={128}>
         <Lightformer form="rect" intensity={2.2} position={[0, 3, 2]} scale={[6, 2, 1]} />
         <Lightformer form="rect" intensity={1.2} color={palette.left} position={[3, 1, 0]} rotation-y={-Math.PI / 2} scale={[3, 2, 1]} />
         <Lightformer form="rect" intensity={1.2} color={palette.right} position={[-3, 1, 0]} rotation-y={Math.PI / 2} scale={[3, 2, 1]} />
       </Environment>
-      <Leg side="LEFT" motion={legs.LEFT} timeRef={timeRef} palette={palette} operated={operated === "LEFT"} poses={poses} />
-      <Leg side="RIGHT" motion={legs.RIGHT} timeRef={timeRef} palette={palette} operated={operated === "RIGHT"} poses={poses} />
+      <Leg side="LEFT" motion={legs.LEFT} timeRef={timeRef} palette={palette} operated={operated === "LEFT"} poses={poses} labels={labels} />
+      <Leg side="RIGHT" motion={legs.RIGHT} timeRef={timeRef} palette={palette} operated={operated === "RIGHT"} poses={poses} labels={labels} />
       <Pelvis poses={poses} palette={palette} />
-      <Grid position={[0, 0, 0]} args={[6, 6]} cellSize={0.1} cellThickness={0.6} sectionSize={0.5}
-        sectionThickness={1.1} cellColor={palette.grid} sectionColor={palette.left} fadeDistance={4}
-        fadeStrength={1.6} infiniteGrid />
-      <ContactShadows position={[0, 0.001, 0]} opacity={theme === "light" ? 0.32 : 0.55} scale={3} blur={2.4} far={1.4} />
+      <mesh position={[0, -0.012, 0]} receiveShadow>
+        <cylinderGeometry args={[0.95, 0.98, 0.024, 96]} />
+        <meshStandardMaterial color={palette.floor} roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.0015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.6, 0.604, 96]} />
+        <meshBasicMaterial color={palette.grid} />
+      </mesh>
+      <mesh position={[0, 0.0015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.93, 0.95, 96]} />
+        <meshBasicMaterial color={palette.left} transparent opacity={0.35} />
+      </mesh>
+      <ContactShadows position={[0, 0.002, 0]} opacity={theme === "light" ? 0.38 : 0.6} scale={2.2} blur={2.2} far={1.4} />
       <CameraRig view={view} autoRotate={autoRotate} />
       {bloom && theme === "dark" && (
         <EffectComposer>

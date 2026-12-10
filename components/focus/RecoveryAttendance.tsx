@@ -64,7 +64,7 @@ export function RecoveryAttendance({
     <section className="ra">
       <header className="ra-head">
         <div>
-          <span className="eyebrow">RECOVERY ATTENDANCE</span>
+          <span className="eyebrow">Recovery attendance</span>
           <h3>{monthLabel}</h3>
         </div>
         <div className="ra-nav">
@@ -137,17 +137,17 @@ export function RecoveryAttendance({
           ) : (
             <>
               <dl className="ra-day-facts">
-                <div><dt className="mono">TARGET</dt><dd>{humanDuration(chosen.planned_s)}</dd></div>
-                <div><dt className="mono">COMPLETED</dt><dd className="tabular">{clock(chosen.engaged_s)}</dd></div>
-                <div><dt className="mono">SESSIONS</dt><dd>{chosen.block_count}</dd></div>
-                <div><dt className="mono">EXERCISES</dt><dd>{chosen.exercises.length || "—"}</dd></div>
-                <div><dt className="mono">REPETITIONS</dt><dd>{chosen.repetitions || "—"}</dd></div>
-                <div><dt className="mono">COMPLETION</dt><dd>{chosen.completion_pct}%</dd></div>
+                <div><dt className="mono">Target</dt><dd>{humanDuration(chosen.planned_s)}</dd></div>
+                <div><dt className="mono">Completed</dt><dd className="tabular">{clock(chosen.engaged_s)}</dd></div>
+                <div><dt className="mono">Sessions</dt><dd>{chosen.block_count}</dd></div>
+                <div><dt className="mono">Exercises</dt><dd>{chosen.exercises.length || "—"}</dd></div>
+                <div><dt className="mono">Repetitions</dt><dd>{chosen.repetitions || "—"}</dd></div>
+                <div><dt className="mono">Completion</dt><dd>{chosen.completion_pct}%</dd></div>
               </dl>
 
               {/* ---- when it happened (§11) ---- */}
               <div className="ra-timeline">
-                <span className="eyebrow">WHEN</span>
+                <span className="eyebrow">When</span>
                 <div className="ra-track" aria-hidden="true">
                   {[0, 6, 12, 18, 24].map((h) => (
                     <i key={h} style={{ left: `${(h / 24) * 100}%` }} data-hour={`${h}:00`} />

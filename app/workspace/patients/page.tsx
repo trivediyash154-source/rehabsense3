@@ -41,14 +41,14 @@ function KneeAngleRoster() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="CLINICIAN COMMAND CENTRE"
+        eyebrow="Clinician command centre"
         title="Who needs a look, and why."
         lede="Records ordered by what changed rather than alphabetically. Every reason is an observation drawn from the recorded data, not a clinical instruction."
         stats={[
-          { label: "RECORDS", value: loading ? "…" : String(total) },
-          { label: "FLAGGED", value: loading ? "…" : String(flagged), tone: "amber" },
+          { label: "Records", value: loading ? "…" : String(total) },
+          { label: "Flagged", value: loading ? "…" : String(flagged), tone: "amber" },
           {
-            label: "ROSTER",
+            label: "Roster",
             value: rosterLabel,
             tone: illustrative ? "violet" : rows ? "teal" : "amber",
           },

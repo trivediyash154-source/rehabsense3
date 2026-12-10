@@ -24,14 +24,14 @@ import { ReportsPanel } from "./ReportsPanel";
  * One record's longitudinal movement summary (GET /analytics/patients/{id}).
  * `detail` is the patient page; `progress` the Progress page's analysis view.
  */
-export function PatientMovementView({ patientId, variant }: { patientId: number; variant: "detail" | "progress" }) {
+export function PatientMovementView({ patientId, variant, embedded = false }: { patientId: number; variant: "detail" | "progress"; embedded?: boolean }) {
   const { data, error, loading, reload } = useApi(() => movementApi.patient(patientId), [patientId]);
   if (loading && !data) return <Loading what="this record" />;
   if (error || !data) return <Failure error={error ?? "No data."} retry={reload} />;
-  return <Body data={data} variant={variant} />;
+  return <Body data={data} variant={variant} embedded={embedded} />;
 }
 
-function Body({ data, variant }: { data: PatientMovement; variant: "detail" | "progress" }) {
+function Body({ data, variant, embedded }: { data: PatientMovement; variant: "detail" | "progress"; embedded: boolean }) {
   const c = useChartColors();
   const router = useRouter();
   const { patient, summary: s, sessions } = data;
@@ -61,8 +61,11 @@ function Body({ data, variant }: { data: PatientMovement; variant: "detail" | "p
 
   return (
     <>
+      {embedded ? (
+        <h2 className="section-h">Movement quality over time</h2>
+      ) : (
       <WorkspaceHeader
-        eyebrow={variant === "progress" ? `LONGITUDINAL PROGRESS · ${patient.name.toUpperCase()}` : "PATIENT RECORD"}
+        eyebrow={variant === "progress" ? `Progress, ${patient.name}` : "Patient record"}
         title={title}
         lede={[
           s.programme ?? "No programme set",
@@ -71,13 +74,14 @@ function Body({ data, variant }: { data: PatientMovement; variant: "detail" | "p
           patient.age ? `demo age ${patient.age}` : null,
         ].filter(Boolean).join(" · ")}
         stats={[
-          { label: "SESSIONS", value: String(s.sessions_completed) },
-          { label: "CURRENT MQI", value: num(s.current_mqi), tone: "teal" },
-          { label: "CHANGE", value: signed(s.mqi_change), tone: (s.mqi_change ?? 0) >= 0 ? "teal" : "amber" },
-          { label: "STATUS", value: s.status.replace("_", " ").toLowerCase(), tone: s.status === "NEEDS_ATTENTION" ? "amber" : "violet" },
+          { label: "Sessions", value: String(s.sessions_completed) },
+          { label: "Current MQI", value: num(s.current_mqi), tone: "teal" },
+          { label: "Change", value: signed(s.mqi_change), tone: (s.mqi_change ?? 0) >= 0 ? "teal" : "amber" },
+          { label: "Status", value: s.status.replace("_", " ").toLowerCase(), tone: s.status === "NEEDS_ATTENTION" ? "amber" : "violet" },
         ]}
         actions={<ProvenanceBadge value={patient.provenance ?? s.provenance} />}
       />
+      )}
       <ResearchNote synthetic={synthetic}>
         {replay
           ? "Public dataset replay: healthy public volunteers' recordings re-sent through the device pipeline. Not a patient, not RehabSense hardware data."
@@ -85,25 +89,25 @@ function Body({ data, variant }: { data: PatientMovement; variant: "detail" | "p
       </ResearchNote>
 
       <KpiGrid>
-        <Kpi label="PROGRAMME" value={s.programme ?? "—"}
+        <Kpi label="Programme" value={s.programme ?? "—"}
           sub={s.start_date ? `from ${longDate(s.start_date)}${s.programme_end ? ` to ${longDate(s.programme_end)}` : ""}` : "no start date"} tone="blue" />
-        <Kpi label="DURATION" value={`${s.duration_days} days`} sub={`${num(s.sessions_per_week, 1)} sessions per week`} tone="muted" />
-        <Kpi label="SESSIONS COMPLETED" value={s.planned_sessions ? `${s.sessions_completed} / ${s.planned_sessions}` : s.sessions_completed}
+        <Kpi label="Duration" value={`${s.duration_days} days`} sub={`${num(s.sessions_per_week, 1)} sessions per week`} tone="muted" />
+        <Kpi label="Sessions completed" value={s.planned_sessions ? `${s.sessions_completed} / ${s.planned_sessions}` : s.sessions_completed}
           sub={s.planned_sessions ? "of the planned programme" : "no plan recorded"} tone="violet" />
-        <Kpi label="ADHERENCE" value={num(s.adherence_pct, 0, "%")}
+        <Kpi label="Adherence" value={num(s.adherence_pct, 0, "%")}
           sub={s.expected_sessions_to_date != null ? `vs ${num(s.expected_sessions_to_date, 1)} expected to date` : "needs a planned programme"} tone="cyan" />
-        <Kpi label="MOVEMENT QUALITY" value={`${num(s.initial_mqi)} → ${num(s.current_mqi)}`}
+        <Kpi label="Movement quality" value={`${num(s.initial_mqi)} → ${num(s.current_mqi)}`}
           sub={`${signed(s.mqi_change)} points · ${signed(s.improvement_pct, 0, "%")}`} tone="teal" />
-        <Kpi label="ASYMMETRY" value={`${num(s.initial_asymmetry_pct, 1, "%")} → ${num(s.current_asymmetry_pct, 1, "%")}`}
+        <Kpi label="Asymmetry" value={`${num(s.initial_asymmetry_pct, 1, "%")} → ${num(s.current_asymmetry_pct, 1, "%")}`}
           sub={`${signed(s.asymmetry_change_pct)} points · lower = more alike`} tone="violet" />
-        <Kpi label="TREND" value={<StatusChip status={s.status} />}
+        <Kpi label="Trend" value={<StatusChip status={s.status} />}
           sub={<><TrendTag trend={s.mqi_trend} label={`MQI ${signed(s.mqi_slope_per_week, 2)}/wk`} /> <TrendTag trend={s.asymmetry_trend} label={`asym ${signed(s.asymmetry_slope_per_week, 2)}/wk`} /></>} tone="amber" />
-        <Kpi label="CONSISTENCY" value={`SD ${num(s.consistency_sd)}`} sub="MQI spread over the last six sessions" tone="muted" />
+        <Kpi label="Consistency" value={`SD ${num(s.consistency_sd)}`} sub="MQI spread over the last six sessions" tone="muted" />
         {variant === "progress" && (
           <>
-            <Kpi label="BEST SESSION" value={num(s.best_session?.mqi)}
+            <Kpi label="Best session" value={num(s.best_session?.mqi)}
               sub={s.best_session ? `${shortDate(s.best_session.started_at)} · ${exerciseLabel(s.best_session.exercise_type)}` : "—"} tone="teal" />
-            <Kpi label="WORST SESSION" value={num(s.worst_session?.mqi)}
+            <Kpi label="Worst session" value={num(s.worst_session?.mqi)}
               sub={s.worst_session ? `${shortDate(s.worst_session.started_at)} · ${exerciseLabel(s.worst_session.exercise_type)}` : "—"} tone="coral" />
           </>
         )}
@@ -116,13 +120,13 @@ function Body({ data, variant }: { data: PatientMovement; variant: "detail" | "p
       )}
 
       <div className="mv-grid-2">
-        <Panel eyebrow="MOVEMENT QUALITY OVER TIME" title="MQI per session (research metric)"
+        <Panel eyebrow="Movement quality over time" title="MQI per session (research metric)"
           footer="Dashed line: the start value (mean of the first two sessions). Click a point to open the session.">
           <TrendChart data={points} height={250} domain={[40, 100]} onSelect={open}
             reference={s.initial_mqi != null ? { y: s.initial_mqi, label: "start" } : undefined}
             series={[{ key: "mqi", label: "MQI", color: c.teal }]} />
         </Panel>
-        <Panel eyebrow="ASYMMETRY OVER TIME" title="Bilateral asymmetry per session"
+        <Panel eyebrow="Asymmetry over time" title="Bilateral asymmetry per session"
           footer="0% = left and right segments move alike. Segment tilt from the two shank IMUs, not a joint angle.">
           <TrendChart data={points} height={250} domain={[0, "auto"]} unit="%" onSelect={open}
             reference={s.initial_asymmetry_pct != null ? { y: s.initial_asymmetry_pct, label: "start" } : undefined}
@@ -131,15 +135,15 @@ function Body({ data, variant }: { data: PatientMovement; variant: "detail" | "p
       </div>
 
       <div className="mv-grid-3">
-        <Panel eyebrow="REPETITIONS OVER TIME" title={`Mean ${num(s.mean_repetitions, 0)} per session`}>
+        <Panel eyebrow="Repetitions over time" title={`Mean ${num(s.mean_repetitions, 0)} per session`}>
           <TrendChart data={points} height={180} digits={0} onSelect={open}
             series={[{ key: "reps", label: "Repetitions / gait cycles", color: c.blue }]} />
         </Panel>
-        <Panel eyebrow="SESSION DURATION" title={`Mean ${clock(s.mean_duration_s)}`}>
+        <Panel eyebrow="Session duration" title={`Mean ${clock(s.mean_duration_s)}`}>
           <TrendChart data={points} height={180} unit=" s" digits={0} onSelect={open}
             series={[{ key: "duration", label: "Duration", color: c.amber }]} />
         </Panel>
-        <Panel eyebrow="SIGNAL CONFIDENCE" title={`Mean ${num(s.mean_confidence_pct, 0, "%")}`}
+        <Panel eyebrow="Signal confidence" title={`Mean ${num(s.mean_confidence_pct, 0, "%")}`}
           footer="Stream completeness × calibration quality.">
           <TrendChart data={points} height={180} unit="%" digits={0} domain={[50, 100]} onSelect={open}
             series={[{ key: "confidence", label: "Confidence", color: c.cyan }]} />
@@ -147,11 +151,11 @@ function Body({ data, variant }: { data: PatientMovement; variant: "detail" | "p
       </div>
 
       <div className="mv-grid-2">
-        <Panel eyebrow="ACTIVITY DISTRIBUTION" title="Activity-model output, all sessions"
+        <Panel eyebrow="Activity distribution" title="Activity-model output, all sessions"
           footer={`Model ${s.models.join(", ") || "unavailable"}, trained on public datasets. On ${synthetic ? "synthetic" : replay ? "replayed" : "these"} signals it is a model result, not an observation.`}>
           <DistributionBars seconds={s.activity_seconds} />
         </Panel>
-        <Panel eyebrow="PROGRAMME MIX" title="Exercises and session frequency">
+        <Panel eyebrow="Programme mix" title="Exercises and session frequency">
           <ul className="mv-bars">
             {Object.entries(s.exercises).map(([ex, n]) => (
               <li key={ex}>
@@ -168,7 +172,7 @@ function Body({ data, variant }: { data: PatientMovement; variant: "detail" | "p
         </Panel>
       </div>
 
-      <Panel eyebrow="SESSION HISTORY" title={`${sessions.length} completed sessions`}>
+      <Panel eyebrow="Session history" title={`${sessions.length} completed sessions`}>
         <div className="mv-table-wrap">
           <table className="mv-table">
             <thead>

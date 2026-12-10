@@ -51,14 +51,14 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
   return (
     <>
       <WorkspaceHeader
-        eyebrow="RESEARCH VIEW"
+        eyebrow="Research view"
         title="Dataset, model, movement, trajectories."
         lede="Everything the stored data can say about the pipeline itself — with each source kept apart. Research metrics; none clinically validated."
         stats={[
-          { label: "SESSIONS", value: String(r.dataset.sessions) },
-          { label: "SAMPLES", value: compact(r.dataset.samples), tone: "violet" },
-          { label: "MODEL WINDOWS", value: compact(r.model.total), tone: "teal" },
-          { label: "PHYSICAL SESSIONS", value: String(r.dataset.physical_sessions), tone: "amber" },
+          { label: "Sessions", value: String(r.dataset.sessions) },
+          { label: "Samples", value: compact(r.dataset.samples), tone: "violet" },
+          { label: "Model windows", value: compact(r.model.total), tone: "teal" },
+          { label: "Physical sessions", value: String(r.dataset.physical_sessions), tone: "amber" },
         ]}
       />
       <ResearchNote synthetic={synthetic} />
@@ -85,7 +85,7 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
 
       <Chapter index={1} lede="Each two-second window gets an activity guess and a confidence. Where a public dataset was replayed, its labels check the guesses.">
       <div className="mv-grid-2">
-        <Panel eyebrow="MODEL ANALYTICS" title={`${compact(r.model.total)} inference windows`}
+        <Panel eyebrow="Model analytics" title={`${compact(r.model.total)} inference windows`}
           footer={r.model.note}>
           <dl className="mv-facts">
             {Object.entries(r.model.by_status).map(([k, n]) => (
@@ -96,10 +96,10 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
               <div key={m}><dt>{m}</dt><dd>{n.toLocaleString()} windows</dd></div>
             ))}
           </dl>
-          <span className="eyebrow mv-gap">CONFIDENCE DISTRIBUTION</span>
+          <span className="eyebrow mv-gap">Confidence distribution</span>
           <Histogram bins={r.model.confidence_histogram} color={c.blue} height={150} />
         </Panel>
-        <Panel eyebrow="ACTIVITY DISTRIBUTION" title="What the model reported, by source">
+        <Panel eyebrow="Activity distribution" title="What the model reported, by source">
           {Object.entries(r.model.by_provenance).map(([p, counts]) => (
             <div key={p} className="mv-subsection">
               <span className="mv-subhead"><ProvenanceBadge value={p} compact /> {counts.total.toLocaleString()} windows</span>
@@ -135,13 +135,13 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
 
       <Chapter index={2} lede="Movement quality, left vs right differences and timing, across every stored session.">
       <div className="mv-grid-2">
-        <Panel eyebrow="MOVEMENT ANALYTICS" title={`Mean MQI ${num(r.movement.mean_mqi)} · mean asymmetry ${num(r.movement.mean_asymmetry_pct, 1, "%")}`}>
-          <span className="eyebrow">MQI DISTRIBUTION (SESSIONS)</span>
+        <Panel eyebrow="Movement analytics" title={`Mean MQI ${num(r.movement.mean_mqi)} · mean asymmetry ${num(r.movement.mean_asymmetry_pct, 1, "%")}`}>
+          <span className="eyebrow">MQI distribution (sessions)</span>
           <Histogram bins={r.movement.mqi_histogram} color={c.teal} height={150} />
-          <span className="eyebrow mv-gap">ASYMMETRY DISTRIBUTION (SESSIONS)</span>
+          <span className="eyebrow mv-gap">Asymmetry distribution (sessions)</span>
           <Histogram bins={r.movement.asymmetry_histogram} color={c.violet} height={150} unit="%" />
         </Panel>
-        <Panel eyebrow="QUALITY VS ASYMMETRY" title="Each session, by exercise"
+        <Panel eyebrow="Quality vs asymmetry" title="Each session, by exercise"
           footer="MQI includes a symmetry component, so some coupling is by construction — not a finding.">
           <QualityScatter points={scatter} colorFor={groupColor} height={260} />
           <ul className="mv-legend">
@@ -151,7 +151,7 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
       </div>
 
       <div className="mv-grid-3">
-        <Panel eyebrow="MQI COMPONENTS" title="Mean across sessions">
+        <Panel eyebrow="MQI components" title="Mean across sessions">
           <ul className="mv-bars">
             {Object.entries(r.movement.components_mean).filter(([, v]) => v != null).map(([k, v]) => (
               <li key={k}>
@@ -162,14 +162,14 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
             ))}
           </ul>
         </Panel>
-        <Panel eyebrow="REPETITION TIMING" title="Mean repetition / cycle time">
+        <Panel eyebrow="Repetition timing" title="Mean repetition / cycle time">
           <dl className="mv-facts">
             {Object.entries(r.movement.rep_duration_by_exercise).map(([ex, d]) => (
               <div key={ex}><dt>{exerciseLabel(ex)}</dt><dd>{num(d, 2, " s")}</dd></div>
             ))}
           </dl>
         </Panel>
-        <Panel eyebrow="LEFT / RIGHT" title={`${num(r.movement.left_right_rom_difference_deg, 1, "°")} mean range difference`}
+        <Panel eyebrow="Left / right" title={`${num(r.movement.left_right_rom_difference_deg, 1, "°")} mean range difference`}
           footer="Absolute difference of the mean per-repetition segment-tilt range between sides.">
           <dl className="mv-facts">
             {r.longitudinal.records.map((rec) => (
@@ -182,7 +182,7 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
       </Chapter>
 
       <Chapter index={3} lede="One line per patient record: movement quality by day of the programme.">
-      <Panel eyebrow="LONGITUDINAL ANALYSIS" title="Trajectories by programme day"
+      <Panel eyebrow="Longitudinal analysis" title="Trajectories by programme day"
         footer={`Mean adherence ${num(r.longitudinal.mean_adherence_pct, 0, "%")}. Trajectory classes: ${Object.entries(r.longitudinal.trajectories).map(([k, n]) => `${n} ${k}`).join(", ")}.`}>
         <div className="mv-chart" style={{ height: 280 }}>
           <ResponsiveContainer width="100%" height="100%">
@@ -226,7 +226,7 @@ function Body({ r, block }: { r: Research; block: Record<string, string | number
       </Chapter>
 
       <Chapter index={4} lede="Read straight from the deployed models and registered devices, never typed in by hand.">
-      <Panel eyebrow="VALIDATION STATUS" title="What has and has not been shown"
+      <Panel eyebrow="Validation status" title="What has and has not been shown"
         footer="Computed from the deployed model bundles and registered-device data — never asserted. Public-dataset performance is not RehabSense hardware performance.">
         <dl className="mv-facts mv-validation">
           <div><dt>Model implemented</dt><dd>{String(block?.MODEL_IMPLEMENTED ?? "—")}</dd></div>

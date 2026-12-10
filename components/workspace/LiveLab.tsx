@@ -233,24 +233,24 @@ export function LiveLab({ session }: { session: Session }) {
 
         {/* Spatial overlays instead of a ring of cards. */}
         <div className="lab-overlay ov-tl">
-          <span className="mono">EXERCISE</span>
+          <span className="mono">Exercise</span>
           <strong>{exerciseLabels[session.exercise]}</strong>
           <em>{running ? phase : "Awaiting start"}</em>
         </div>
         <div className="lab-overlay ov-tr">
-          <span className="mono">ELAPSED</span>
+          <span className="mono">Elapsed</span>
           <strong className="tabular">{formatClock(elapsed)}</strong>
           <em>{reps} repetitions</em>
         </div>
         <div className="lab-overlay ov-bl">
-          <span className="mono">SYMMETRY · LSI OVER PEAKS</span>
+          <span className="mono">Symmetry, LSI over peaks</span>
           <strong>{metric(symmetry, "%")}</strong>
           <div className="lab-symbar" aria-hidden="true">
             <i style={{ width: `${symmetry ?? 0}%` }} />
           </div>
         </div>
         <div className="lab-overlay ov-br">
-          <span className="mono">PEAK FLEXION</span>
+          <span className="mono">Peak flexion</span>
           <strong>{metric(peak, "°")}</strong>
           <em>cadence {metric(cadence)}</em>
         </div>
@@ -262,7 +262,7 @@ export function LiveLab({ session }: { session: Session }) {
              device is present. */
           <div className="lab-ready">
             <div className="lab-ready-head">
-              <span className="eyebrow">SIGNAL PATH · DORMANT</span>
+              <span className="eyebrow">Signal path, dormant</span>
               <h3>Nothing is streaming yet.</h3>
               <p>
                 A simulated stream runs the same path a connected node would: handshake,
@@ -331,7 +331,7 @@ export function LiveLab({ session }: { session: Session }) {
         </div>
 
         <div className="lab-wave">
-          <span className="mono">LIVE SIGNAL · LEFT KNEE ANGLE</span>
+          <span className="mono">Live signal, left knee angle</span>
           <svg viewBox="0 0 240 70" preserveAspectRatio="none" aria-hidden="true">
             <line x1="0" y1="35" x2="240" y2="35" className="lab-wave-mid" />
             {wave.length > 1 && (
@@ -350,7 +350,7 @@ export function LiveLab({ session }: { session: Session }) {
         </div>
 
         <div className="lab-events">
-          <span className="mono">EVENT STREAM</span>
+          <span className="mono">Event stream</span>
           {events.length === 0 ? (
             <p className="fine-print">Repetitions and flags appear here as they are detected.</p>
           ) : (

@@ -14,6 +14,14 @@ import { ProvenanceBadge } from "./Provenance";
 import { forceColumn, forceLabel } from "./SessionAnalysisView";
 
 type Mode = "3d" | "replay" | "device" | "v1";
+
+const PROV_SHORT: Record<string, string> = {
+  PHYSICAL_UNVERIFIED: "real ESP32",
+  PHYSICAL_REGISTERED: "real ESP32, registered",
+  SIMULATED: "simulator",
+  SYNTHETIC_DEMONSTRATION: "synthetic demo",
+  PUBLIC_DATASET_REPLAY: "public dataset",
+};
 type Summary = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** The three ways the lab can be fed, kept visibly apart. */
@@ -27,7 +35,7 @@ export function LiveLabModes({ legacy }: { legacy: React.ReactNode }) {
           <Box size={14} aria-hidden="true" /> 3D replay of your tests
         </button>
         <button type="button" role="tab" aria-selected={mode === "replay"} onClick={() => setMode("replay")}>
-          <Play size={14} aria-hidden="true" /> Synthetic live replay
+          <Play size={14} aria-hidden="true" /> Replay a stored session
         </button>
         <button type="button" role="tab" aria-selected={mode === "device"} onClick={() => setMode("device")}>
           <Cpu size={14} aria-hidden="true" /> Real ESP32
@@ -50,13 +58,11 @@ export function LiveLabModes({ legacy }: { legacy: React.ReactNode }) {
 
 function SyntheticReplay({ initial }: { initial: number | null }) {
   const list = useApi(() => movementApi.sessions(), []);
-  // Synthetic demonstration sessions first (newest first), then public replays.
+  // Every ended session, newest first: real ESP32 recordings, simulator
+  // runs, synthetic demonstrations and public replays alike. Each is labelled.
   const options = useMemo(() => {
-    const items = list.data?.items ?? [];
-    return [
-      ...items.filter((s) => s.provenance === "SYNTHETIC_DEMONSTRATION"),
-      ...items.filter((s) => s.provenance === "PUBLIC_DATASET_REPLAY"),
-    ];
+    const items = (list.data?.items ?? []).filter((s) => s.status !== "ACTIVE");
+    return [...items].sort((a, b) => b.id - a.id);
   }, [list.data]);
   const [chosen, setChosen] = useState<number | null>(initial);
   const sessionId = chosen ?? options[0]?.id ?? null;
@@ -65,34 +71,33 @@ function SyntheticReplay({ initial }: { initial: number | null }) {
   if (list.error) return <Failure error={list.error} retry={list.reload} />;
   if (!options.length) {
     return (
-      <Panel eyebrow="SYNTHETIC LIVE REPLAY" title="Nothing to replay yet">
-        <p className="mv-empty">No synthetic or public-replay session is visible to this account.</p>
+      <Panel eyebrow="Stored session replay" title="Nothing to replay yet">
+        <p className="mv-empty">No ended session is visible to this account. Record one on the Hardware page.</p>
       </Panel>
     );
   }
   return (
     <>
       <Panel
-        eyebrow="SYNTHETIC LIVE REPLAY"
+        eyebrow="Stored session replay"
         title="Replay a stored session in real time"
         actions={
           <label className="mv-filters">
-            <span className="mono">SESSION</span>
+            <span className="mono">Session</span>
             <select value={sessionId ?? ""} onChange={(e) => setChosen(Number(e.target.value))}>
               {options.slice(0, 120).map((s) => (
                 <option key={s.id} value={s.id}>
-                  #{s.id} · {s.patient_name} · {exerciseLabel(s.exercise_type)} · {dateTime(s.started_at)}
+                  #{s.id}, {s.patient_name}, {exerciseLabel(s.exercise_type)}, {dateTime(s.started_at)}, {PROV_SHORT[s.provenance] ?? s.provenance}
                 </option>
               ))}
             </select>
           </label>
         }
-        footer="Plays back what the pipeline stored for this session — its calibrated per-side frames, model windows and assessments — on the session's own clock. It is not a device stream and not hardware data."
+        footer="Plays back what the server stored for this session (its calibrated frames, model windows and assessments) on the session's own clock. It is a replay, not a live device stream."
       >
         <p className="mv-replay-note">
-          <span className="mv-live-badge">SYNTHETIC LIVE REPLAY</span>
-          Not real hardware. The real-device lab says <strong>WAITING FOR REAL ESP32</strong> until an
-          authenticated device connects.
+          Pick any ended session. Real ESP32 recordings, simulator runs and synthetic demonstrations are all
+          labelled, so they are never mixed up. For a 3D view of both legs, use the first tab.
         </p>
       </Panel>
       {sessionId != null && <ReplayStage key={sessionId} sessionId={sessionId} />}
@@ -178,14 +183,14 @@ function Stage({ a, trace }: { a: SessionAnalysis; trace: SessionTrace }) {
     const name = side === "left" ? forceLeft : forceRight;
     return name ? v(name) : null;
   };
-  const replayLabel = a.provenance === "PUBLIC_DATASET_REPLAY" ? "PUBLIC DATASET REPLAY" : "SYNTHETIC LIVE REPLAY";
+  const replayLabel = `Replay, ${PROV_SHORT[a.provenance] ?? "stored session"}`;
 
   return (
     <section className="mv-stage" aria-live="off">
       <header className="mv-stage-head">
         <span className="mv-live-badge"><i aria-hidden="true" /> {replayLabel}</span>
         <ProvenanceBadge value={a.provenance} compact />
-        <span className="mono">SESSION #{a.session_id} · {exerciseLabel(a.exercise_type).toUpperCase()}</span>
+        <span className="mono">Session #{a.session_id}, {exerciseLabel(a.exercise_type)}</span>
         <div className="mv-player">
           <button type="button" className="button button-small" onClick={() => {
             if (t >= end) setT(0);
@@ -208,27 +213,27 @@ function Stage({ a, trace }: { a: SessionAnalysis; trace: SessionTrace }) {
 
       <div className="mv-stage-grid">
         <div className="mv-stage-cell">
-          <span className="mono">TIMESTAMP</span>
+          <span className="mono">Timestamp</span>
           <strong>{t.toFixed(1)} s</strong>
           <small>of {end.toFixed(1)} s · session clock</small>
         </div>
         <div className="mv-stage-cell">
-          <span className="mono">INCOMING SAMPLES</span>
+          <span className="mono">Incoming samples</span>
           <strong>{Math.round(t * deviceRate).toLocaleString()}</strong>
           <small>{i + 1} replay frames · {num(trace.rate_hz, 0)} Hz frames of a {num(deviceRate, 0)} Hz stream</small>
         </div>
         <div className="mv-stage-cell">
-          <span className="mono">SAMPLE RATE</span>
+          <span className="mono">Sample rate</span>
           <strong>{num(stream?.measured_rate_hz ?? deviceRate, 1)} Hz</strong>
           <small>declared {num(deviceRate, 0)} Hz · as recorded</small>
         </div>
         <div className="mv-stage-cell">
-          <span className="mono">PACKETS</span>
+          <span className="mono">Packets</span>
           <strong>{stream?.packets?.received ?? stream?.packets ?? "—"}</strong>
           <small>{stream ? `${num((stream.loss_ratio ?? 0) * 100, 2, "%")} lost · ${stream.gaps ?? 0} gaps (as recorded)` : "clinician-only detail"}</small>
         </div>
         <div className="mv-stage-cell">
-          <span className="mono">CALIBRATION</span>
+          <span className="mono">Calibration</span>
           <strong>{calibrating ? "Calibrating…" : String(cal?.status ?? a.calibration_state)}</strong>
           <small>{calibrating ? "still, then the exercise slowly" : `quality ${num(cal?.quality, 2)}`}</small>
         </div>
@@ -237,21 +242,21 @@ function Stage({ a, trace }: { a: SessionAnalysis; trace: SessionTrace }) {
       <div className="mv-stage-grid mv-stage-sides">
         {(["left", "right"] as const).map((side) => (
           <div key={side} className={`mv-imu mv-imu-${side}`}>
-            <span className="eyebrow">{side.toUpperCase()} IMU · MPU6050 · SHANK</span>
+            <span className="eyebrow">{side === "left" ? "Left" : "Right"} slot, MPU6050</span>
             <dl>
               <div><dt>Tilt</dt><dd>{num(v(`${side}_tilt_deg`), 1, "°")}</dd></div>
               <div><dt>|ω|</dt><dd>{num(v(`${side}_gyro_dps`), 0, "°/s")}</dd></div>
               <div><dt>|a|</dt><dd>{num(v(`${side}_acc_g`), 2, " g")}</dd></div>
             </dl>
             <span className="mv-force" title="Force channel, normalised ADC (not newtons)">
-              <span className="mono">{((side === "left" ? forceLeft : forceRight) ? forceLabel((side === "left" ? forceLeft : forceRight) as string) : "force").toUpperCase()}</span>
+              <span className="mono">{((side === "left" ? forceLeft : forceRight) ? forceLabel((side === "left" ? forceLeft : forceRight) as string) : "force")}</span>
               <span className="mv-bars-track"><i style={{ width: `${Math.min(100, 100 * (forceOf(side) ?? 0))}%` }} /></span>
               <span className="mono">{num(forceOf(side), 2)}</span>
             </span>
           </div>
         ))}
         <div className="mv-imu mv-imu-ai">
-          <span className="eyebrow">PIPELINE OUTPUT AT THIS MOMENT</span>
+          <span className="eyebrow">Pipeline output at this moment</span>
           <dl>
             <div><dt>Activity (model)</dt><dd>{calibrating ? "waiting for calibration" : activity ? `${activityLabel(activity.activity)}${activity.status !== "OK" ? " · low confidence" : ""}` : "—"}</dd></div>
             <div><dt>Movement quality</dt><dd>{num(assessed?.mqi)}</dd></div>
@@ -288,7 +293,7 @@ function RealDevice() {
   const online = live.data?.physical_online ?? [];
   if (online.length) {
     return (
-      <Panel eyebrow="REAL ESP32" title="A registered device is streaming">
+      <Panel eyebrow="Real ESP32" title="A registered device is streaming">
         <ul className="mv-devices">
           {online.map((d) => (
             <li key={d.device_id}>
@@ -306,7 +311,7 @@ function RealDevice() {
     );
   }
   return (
-    <Panel eyebrow="REAL ESP32" title="WAITING FOR REAL ESP32"
+    <Panel eyebrow="Real ESP32" title="WAITING FOR REAL ESP32"
       footer={live.data ? `Checked ${dateTime(live.data.checked_at)} · every 5 s · a registered device that is online and seen in the last minute counts.` : undefined}>
       <div className="mv-waiting">
         <span className="mv-waiting-pulse" aria-hidden="true" />

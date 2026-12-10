@@ -82,7 +82,7 @@ export function FocusPanel({
   return (
     <section className="fx-panel">
       <header className="fx-head">
-        <span className="eyebrow">TODAY&apos;S RECOVERY FOCUS</span>
+        <span className="eyebrow">Today&apos;s exercise time</span>
         <p className="fine-print">
           A day counts towards your streak when at least {threshold}% of the minutes you
           planned were actually worked.
@@ -126,7 +126,7 @@ export function FocusPanel({
         <div className="fx-controls">
           {!current && (
             <div className="fx-plan">
-              <span className="eyebrow">SET TODAY&apos;S TARGET</span>
+              <span className="eyebrow">How long today?</span>
               <div className="fx-presets" role="group" aria-label="Target duration">
                 {presets.map((s) => (
                   <button
@@ -142,7 +142,7 @@ export function FocusPanel({
               </div>
 
               <label className="fx-custom">
-                <span className="mono">CUSTOM (MINUTES)</span>
+                <span className="mono">Custom (minutes)</span>
                 <input
                   type="number" min={1} max={360} inputMode="numeric"
                   value={custom} placeholder="e.g. 90"
@@ -151,7 +151,7 @@ export function FocusPanel({
               </label>
 
               <label className="fx-exercise">
-                <span className="mono">EXERCISE</span>
+                <span className="mono">Exercise</span>
                 <select value={exercise} onChange={(e) => setExercise(e.target.value as ExerciseType)}>
                   {EXERCISES.map((x) => (
                     <option key={x} value={x}>{exerciseLabels[x]}</option>
@@ -176,29 +176,29 @@ export function FocusPanel({
             <div className="fx-live">
               <dl className="fx-facts">
                 <div>
-                  <dt className="mono">TARGET</dt>
+                  <dt className="mono">Target</dt>
                   <dd>{humanDuration(current.target_duration_s)}</dd>
                 </div>
                 <div>
-                  <dt className="mono">EXERCISE</dt>
+                  <dt className="mono">Exercise</dt>
                   <dd>{exerciseLabels[current.exercise_type as ExerciseType] ?? current.exercise_type}</dd>
                 </div>
                 <div>
-                  <dt className="mono">REMAINING</dt>
+                  <dt className="mono">Remaining</dt>
                   <dd className="tabular">{clock(remainingS)}</dd>
                 </div>
                 <div>
-                  <dt className="mono">COMPLETION</dt>
+                  <dt className="mono">Completion</dt>
                   <dd>{Math.round(completionPct)}%</dd>
                 </div>
                 {current.scheduled_for && (
                   <div>
-                    <dt className="mono">SCHEDULED</dt>
+                    <dt className="mono">Scheduled</dt>
                     <dd>{new Date(current.scheduled_for).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</dd>
                   </div>
                 )}
                 <div>
-                  <dt className="mono">MOVEMENT RECORDED</dt>
+                  <dt className="mono">Movement recorded</dt>
                   <dd className="tabular">{clock(current.active_movement_s)}</dd>
                 </div>
               </dl>
@@ -264,7 +264,7 @@ export function FocusPanel({
       {/* ---- other blocks today (§26) ---- */}
       {planned.length > 1 && (
         <div className="fx-others">
-          <span className="eyebrow">OTHER BLOCKS TODAY</span>
+          <span className="eyebrow">Other blocks today</span>
           <ul>
             {planned.filter((b) => b.id !== current?.id).map((b) => (
               <li key={b.id}>

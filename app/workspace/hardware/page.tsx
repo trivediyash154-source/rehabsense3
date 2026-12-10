@@ -11,17 +11,12 @@ export default function HardwarePage() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="HARDWARE LAB · PROTOCOL v2"
-        title="One device, two sides, one clock."
-        lede="An ESP32 with a left and a right MPU6050 and force sensors streams through calibration, stream checks and analysis. Every panel says when it has nothing trustworthy to show."
-        stats={[
-          { label: "IMUS", value: "2 · left + right" },
-          { label: "FORCE", value: "Configurable", tone: "violet" },
-          { label: "VALIDATION", value: "Not validated", tone: "amber" },
-        ]}
+        eyebrow="Hardware"
+        title="Record a test with the sensors"
+        lede="Each leg gets one small board: an ESP32 with a shin sensor, a thigh sensor and a heel pad. Plug the boards into this laptop by USB (or use Wi-Fi), then follow the three steps."
       />
-      {authenticated && role === "physio" && <SyntheticPipelinePanel />}
       <HardwareLab />
+      {authenticated && role === "physio" && <SyntheticPipelinePanel />}
     </>
   );
 }

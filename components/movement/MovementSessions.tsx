@@ -6,7 +6,9 @@ import { useMemo, useState } from "react";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceShell";
 import { RecordedTests } from "@/components/replay/RecordedTests";
 import { movementApi, useApi } from "@/lib/api/movement";
-import { activityLabel, clock, dateTime, exerciseLabel, num } from "@/lib/movement-format";
+import { clock, dateTime, exerciseLabel, num } from "@/lib/movement-format";
+import { Play } from "lucide-react";
+import { replayApi } from "@/lib/api/replay";
 import { Failure, Loading, Panel } from "./Bits";
 import { PROVENANCE_BADGE, ProvenanceBadge, ResearchNote } from "./Provenance";
 
@@ -18,6 +20,13 @@ export function MovementSessions() {
   const [exercise, setExercise] = useState("all");
   const [source, setSource] = useState("all");
 
+  const recs = useApi(() => replayApi.recordings(null), []);
+  // Session id -> the recorded test it belongs to, for the 3D replay link.
+  const recOf = useMemo(() => {
+    const m = new Map<number, number>();
+    (recs.data?.items ?? []).forEach((r) => r.legs.forEach((g) => m.set(g.session_id, r.id)));
+    return m;
+  }, [recs.data]);
   const rows = useMemo(() => data?.items ?? [], [data]);
   const records = useMemo(
     () => Array.from(new Map(rows.map((r) => [String(r.patient_id), r.patient_name ?? `Record ${r.patient_id}`])).entries()),
@@ -37,38 +46,38 @@ export function MovementSessions() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="SESSIONS · PROTOCOL v2"
-        title="Every session, and what the pipeline measured."
-        lede="Open a session to replay its stored movement trace, repetitions and model output side by side."
+        eyebrow="Sessions"
+        title="Every session"
+        lede="Replay a test in 3D, or open a session for its full analysis: trace, repetitions and model output."
         stats={[
-          { label: "SESSIONS", value: String(rows.length) },
-          { label: "SHOWN", value: String(shown.length), tone: "violet" },
-          { label: "RECORDS", value: String(records.length), tone: "teal" },
+          { label: "Sessions", value: String(rows.length) },
+          { label: "Shown", value: String(shown.length), tone: "violet" },
+          { label: "Records", value: String(records.length), tone: "teal" },
         ]}
       />
       <ResearchNote synthetic={synthetic} />
       <RecordedTests />
       <Panel
-        eyebrow="FILTER"
+        eyebrow="Filter"
         title={`${shown.length} session${shown.length === 1 ? "" : "s"}`}
         actions={
           <div className="mv-filters">
             <label>
-              <span className="mono">RECORD</span>
+              <span className="mono">Record</span>
               <select value={record} onChange={(e) => setRecord(e.target.value)}>
                 <option value="all">All records</option>
                 {records.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
               </select>
             </label>
             <label>
-              <span className="mono">EXERCISE</span>
+              <span className="mono">Exercise</span>
               <select value={exercise} onChange={(e) => setExercise(e.target.value)}>
                 <option value="all">All</option>
                 {exercises.map((x) => <option key={x} value={x}>{exerciseLabel(x)}</option>)}
               </select>
             </label>
             <label>
-              <span className="mono">SOURCE</span>
+              <span className="mono">Source</span>
               <select value={source} onChange={(e) => setSource(e.target.value)}>
                 <option value="all">All</option>
                 {sources.map((x) => <option key={x} value={x}>{PROVENANCE_BADGE[x]?.label ?? x}</option>)}
@@ -82,8 +91,8 @@ export function MovementSessions() {
             <thead>
               <tr>
                 <th>Date</th><th>Record</th><th>Exercise</th><th className="num">Duration</th>
-                <th className="num">Reps L / R</th><th>Activity (model)</th><th className="num">MQI</th>
-                <th className="num">Range L / R</th><th className="num">Asymmetry</th><th>Source</th><th>Model</th>
+                <th className="num">Reps L / R</th><th className="num">Range L / R</th><th className="num">MQI</th>
+                <th>Source</th><th aria-label="Replay" />
               </tr>
             </thead>
             <tbody>
@@ -94,19 +103,22 @@ export function MovementSessions() {
                   <td>{exerciseLabel(r.exercise_type)}</td>
                   <td className="num">{clock(r.duration_s)}</td>
                   <td className="num">{r.reps_left ?? "—"} / {r.reps_right ?? "—"}</td>
-                  <td>{activityLabel(r.activity_top)}</td>
-                  <td className="num">{num(r.mqi)}</td>
                   <td className="num">{num(r.rom_left_deg, 0, "°")} / {num(r.rom_right_deg, 0, "°")}</td>
-                  <td className="num">{num(r.asymmetry_pct, 1, "%")}</td>
+                  <td className="num">{num(r.mqi)}</td>
                   <td><ProvenanceBadge value={r.provenance} compact /></td>
-                  <td className="mono mv-small">{r.model ?? "—"}</td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <Link className="sx-replay" href={recOf.get(r.id) != null ? `/workspace/live?rec=${recOf.get(r.id)}` : `/workspace/live?mode=replay&session=${r.id}`}>
+                      <Play size={12} aria-hidden="true" /> {recOf.get(r.id) != null ? "3D replay" : "Replay"}
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="fine-print mv-gap">
-          Range is the mean segment-tilt range per repetition from each shank IMU (a proxy, not a joint angle).
+          Range is the mean tilt range per repetition from each sensor (an estimate, not a clinical joint angle).
+          Activity, asymmetry and the model used are on each session&apos;s own page.
         </p>
       </Panel>
     </>

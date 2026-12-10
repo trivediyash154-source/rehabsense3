@@ -24,7 +24,7 @@ export function ConsistencyGrid({ onSelect }: { onSelect: (session: Session) => 
   return (
     <section className="consistency" aria-labelledby="cg-title">
       <header>
-        <span className="eyebrow">MOVEMENT CONSISTENCY</span>
+        <span className="eyebrow">Movement consistency</span>
         <h3 id="cg-title">Where the data actually came from.</h3>
       </header>
 

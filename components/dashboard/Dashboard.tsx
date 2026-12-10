@@ -90,7 +90,7 @@ export function Dashboard({ standalone = false }: { standalone?: boolean }) {
           <i />
           <i />
         </span>
-        <span className="mono browser-title">REHABSENSE / MOVEMENT INTELLIGENCE</span>
+        <span className="mono browser-title">Rehabsense / movement intelligence</span>
         <span className="connected">
           <span aria-hidden="true" /> Demo workspace
         </span>
@@ -98,7 +98,7 @@ export function Dashboard({ standalone = false }: { standalone?: boolean }) {
 
       <div className="dashboard-toolbar">
         <div>
-          <p className="eyebrow">YOUR RECOVERY, IN CONTEXT</p>
+          <p className="eyebrow">Your recovery, in context</p>
           <h3>
             {view === "patient"
               ? "Every session tells a story."
@@ -124,7 +124,7 @@ export function Dashboard({ standalone = false }: { standalone?: boolean }) {
 
       <div className="dashboard-grid">
         <div className="dash-score">
-          <div className="eyebrow">RECOVERY INDICATOR</div>
+          <div className="eyebrow">Recovery indicator</div>
           <div className="mini-score" style={{ "--score": `${session.score}%` } as CSSProperties}>
             <div>
               <strong>{session.score}</strong>
@@ -133,7 +133,7 @@ export function Dashboard({ standalone = false }: { standalone?: boolean }) {
           </div>
           <p>A composite view, not a clinical verdict.</p>
           <div className="score-factors">
-            <span className="mono">CONTRIBUTING FACTORS</span>
+            <span className="mono">Contributing factors</span>
             {contributions(session).map((f) => (
               <div key={f.key}>
                 <span>{f.label}</span>
@@ -325,7 +325,7 @@ export function Dashboard({ standalone = false }: { standalone?: boolean }) {
 
       <div className="insight-layer">
         <div className="insight-block">
-          <span className="eyebrow">WHAT CHANGED</span>
+          <span className="eyebrow">What changed</span>
           <ul>
             {changed.map((line) => (
               <li key={line}>{line}</li>
@@ -334,7 +334,7 @@ export function Dashboard({ standalone = false }: { standalone?: boolean }) {
           <span className="fine-print">Compared with {baseline.label} ({baseline.dayLabel}).</span>
         </div>
         <div className="insight-block insight-matters">
-          <span className="eyebrow">WHAT MATTERS</span>
+          <span className="eyebrow">What matters</span>
           <strong>{matters.heading}</strong>
           <p>{matters.body}</p>
         </div>

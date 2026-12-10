@@ -21,7 +21,7 @@ export function FocusAnalyticsStrip({ analytics, periodLabel }: {
   return (
     <section className="fa">
       <header className="fa-head">
-        <span className="eyebrow">RECOVERY RHYTHM · {periodLabel.toUpperCase()}</span>
+        <span className="eyebrow">Your rhythm, {periodLabel}</span>
         <span className={`fa-streak ${s.current_days > 0 ? "is-on" : ""}`} title={s.rule}>
           <Flame size={14} aria-hidden="true" />
           {s.current_days} DAY{s.current_days === 1 ? "" : "S"} OF CONSISTENCY
@@ -36,19 +36,19 @@ export function FocusAnalyticsStrip({ analytics, periodLabel }: {
         <>
           <dl className="fa-grid">
             <div>
-              <dt className="mono">PLANNED</dt>
+              <dt className="mono">Planned</dt>
               <dd>{analytics.planned_minutes}<em> min</em></dd>
             </div>
             <div>
-              <dt className="mono">COMPLETED</dt>
+              <dt className="mono">Completed</dt>
               <dd>{analytics.completed_minutes}<em> min</em></dd>
             </div>
             <div>
-              <dt className="mono">MOVEMENT RECORDED</dt>
+              <dt className="mono">Movement recorded</dt>
               <dd>{analytics.active_movement_minutes}<em> min</em></dd>
             </div>
             <div>
-              <dt className="mono">GOAL COMPLETION</dt>
+              <dt className="mono">Goal completion</dt>
               <dd>
                 {analytics.goal_completion_rate_pct === null
                   ? "—"
@@ -56,15 +56,15 @@ export function FocusAnalyticsStrip({ analytics, periodLabel }: {
               </dd>
             </div>
             <div>
-              <dt className="mono">DAYS WORKED</dt>
+              <dt className="mono">Days worked</dt>
               <dd>{analytics.days_worked}<em> / {analytics.days_with_a_plan} planned</em></dd>
             </div>
             <div>
-              <dt className="mono">REPETITIONS</dt>
+              <dt className="mono">Repetitions</dt>
               <dd>{analytics.repetitions || "—"}</dd>
             </div>
             <div>
-              <dt className="mono">TYPICAL BLOCK</dt>
+              <dt className="mono">Typical block</dt>
               <dd>
                 {analytics.mean_block_minutes === null
                   ? "—"
@@ -72,7 +72,7 @@ export function FocusAnalyticsStrip({ analytics, periodLabel }: {
               </dd>
             </div>
             <div>
-              <dt className="mono">USUAL START</dt>
+              <dt className="mono">Usual start</dt>
               <dd>
                 {analytics.mean_start_minute === null
                   ? "—"

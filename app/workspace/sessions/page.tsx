@@ -16,12 +16,7 @@ import { RecordedTests } from "@/components/replay/RecordedTests";
 export default function SessionsPage() {
   const { hasMovement } = useData();
   // Hardware-v2 sessions: the table of every session, each opening its replay.
-  return hasMovement ? <MovementSessions /> : (
-    <>
-      <RecordedTests />
-      <KneeAngleSessions />
-    </>
-  );
+  return hasMovement ? <MovementSessions /> : <KneeAngleSessions />;
 }
 
 function KneeAngleSessions() {
@@ -35,16 +30,18 @@ function KneeAngleSessions() {
   return (
     <>
       <WorkspaceHeader
-        eyebrow="MOVEMENT REPLAY"
-        title="Replay the session, not a video of it."
+        eyebrow="Sessions"
+        title="Replay a session"
         lede="Every repetition and event sits at its own timestamp. Scrub, jump between repetitions, or play it back at speed."
         stats={[
-          { label: "SESSION", value: session.label },
-          { label: "DURATION", value: session.duration, tone: "violet" },
-          { label: "REPETITIONS", value: String(session.reps), tone: "teal" },
-          { label: "EVENTS", value: String(flags.length), tone: "amber" },
+          { label: "Session", value: session.label },
+          { label: "Duration", value: session.duration, tone: "violet" },
+          { label: "Repetitions", value: String(session.reps), tone: "teal" },
+          { label: "Events", value: String(flags.length), tone: "amber" },
         ]}
       />
+
+      <RecordedTests />
 
       <nav className="sx-picker" aria-label="Recorded sessions">
         {sessions.map((s) => (
@@ -67,7 +64,7 @@ function KneeAngleSessions() {
 
       <div className="sx-detail">
         <section>
-          <span className="eyebrow">SESSION EVENTS</span>
+          <span className="eyebrow">Session events</span>
           <ol className="sx-events">
             {flags.map((f, i) => (
               <li key={`${f.t}-${f.severity}-${i}`} className={`sev-${f.severity.toLowerCase()}`}>
@@ -79,7 +76,7 @@ function KneeAngleSessions() {
           </ol>
         </section>
         <section>
-          <span className="eyebrow">REPETITION LOG</span>
+          <span className="eyebrow">Repetition log</span>
           <div className="sx-reps">
             {reps.map((r) => (
               // rep_index restarts per limb, so the leg has to be part of the key.
