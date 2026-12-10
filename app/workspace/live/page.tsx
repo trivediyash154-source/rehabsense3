@@ -12,13 +12,8 @@ export default function LivePage() {
     <>
       <WorkspaceHeader
         eyebrow="Live lab"
-        title="Watch the pipeline run."
-        lede="Three separate sources, never mixed: a stored synthetic session replayed in real time, a real ESP32 once one connects, or the two-node simulator."
-        stats={[
-          { label: "Synthetic", value: "Replay of stored output", tone: "violet" },
-          { label: "Real ESP32", value: "Waits for a device", tone: "amber" },
-          { label: "Hardware validation", value: "Not validated", tone: "amber" },
-        ]}
+        title="Replay and watch the knees"
+        lede="Replay any recorded test in 3D, play back a stored session on its own clock, or watch a real ESP32 stream live. Each source is labelled and never mixed."
       />
       <Suspense fallback={<Loading what="the live lab" />}>
         <LiveLabModes legacy={<LiveLab session={session} />} />

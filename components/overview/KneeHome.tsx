@@ -11,6 +11,7 @@ import { tooltipStyle, useChartColors } from "@/components/movement/Charts";
 import type { Recording, RecordingLeg } from "@/lib/api/replay";
 import { metricsFrom, planFrom, GOAL_LABEL } from "@/lib/exercisePlan";
 import { balanceWord } from "@/lib/balance";
+import { StageTrack } from "@/components/viz/StageTrack";
 export { balanceWord };
 
 type Side = "LEFT" | "RIGHT";
@@ -52,6 +53,8 @@ export function KneeHome({ items, patientName, note }: { items: Recording[]; pat
 
       {note && <p className="kh2-note">{note}</p>}
       <HeroPlayer items={items} index={index} onIndex={(i) => setIndex(Math.max(0, Math.min(items.length - 1, i)))} />
+
+      <StageTrack stage={plan.stage.key} />
 
       <div className="kh2-row">
         <LeftRight rec={rec} lsi={metrics.lsi} operated={metrics.operated} />

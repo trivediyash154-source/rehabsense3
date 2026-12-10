@@ -11,7 +11,8 @@ import { useApi } from "@/lib/api/movement";
 import { useData } from "@/lib/api/DataProvider";
 import { pickPatientRecordings, replayApi, type Recording } from "@/lib/api/replay";
 import { recordingTitle, useRecordingMotion } from "@/components/replay/ReplayStudio";
-import { balanceWord } from "@/components/overview/KneeHome";
+import { balanceWord } from "@/lib/balance";
+import { StageTrack } from "@/components/viz/StageTrack";
 import { demoMotion, GOAL_LABEL, LIBRARY, metricsFrom, planFrom, type Exercise } from "@/lib/exercisePlan";
 
 const KneeScene = dynamic(() => import("@/components/replay/KneeScene"), { ssr: false, loading: () => <div className="kz-fallback" /> });
@@ -90,6 +91,8 @@ function Planned({ rec, items, onPick }: { rec: Recording; items: Recording[]; o
           <p>{plan.stage.summary}</p>
         </div>
       </section>
+
+      <StageTrack stage={plan.stage.key} />
 
       <div className="ex-main">
         <div className="ex-lists">
