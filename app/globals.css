@@ -9461,3 +9461,67 @@ details.prov-legend dl div { display: grid; grid-template-columns: 130px 1fr; ga
   .rr { display: block; }
   .rr-doc { box-shadow: none; border: 0; padding: 0; max-width: none; }
 }
+
+/* =========================================================================
+   Live lab: recordings as a strip, the 3D replay and the live knee graph
+   side by side (later rules win over the earlier .rp layout).
+   ========================================================================= */
+.rp { grid-template-columns: 1fr; gap: 14px; }
+.rp-list { position: static; max-height: none; overflow: visible; padding-right: 0; display: flex; align-items: center; gap: 14px; }
+.rp-list-title { margin: 0; flex: none; font-size: 15px; }
+.rp-list ol { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; flex: 1; min-width: 0; }
+.rp-list li { flex: 0 0 236px; }
+.rp-list button { padding: 9px 12px; gap: 4px; border-radius: 12px; }
+.rp-list button:hover { transform: none; }
+
+.rp-player { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.rp-stage { min-height: 600px; border-radius: 14px; }
+.rp-title { font-size: clamp(1.05rem, 1.5vw, 1.3rem); font-weight: 600; letter-spacing: -0.01em; }
+.rp-sub { font-size: 12.5px; }
+.rp-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rp-side .rp-readouts { grid-template-columns: 1fr 1fr; gap: 12px; }
+.rp-side .rp-leg { padding: 12px 14px; border-radius: 14px; }
+.rp-side .rp-knee { margin: 6px 0; }
+.rp-side .rp-gonio { width: 64px; }
+.rp-side .rp-knee strong { font-size: 2rem; }
+.rp-side .rp-report { padding: 10px; border-radius: 12px; }
+
+.lt { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 330px; padding: 14px 14px 10px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-soft); }
+.lt-empty { display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+.lt-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.lt-head h3 { font-size: 16px; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lt-head p { font-size: 12.5px; color: var(--secondary); margin-top: 2px; }
+.lt-head p strong { font-weight: 600; color: var(--text); font-size: 12.5px; }
+.lt-plot { position: relative; flex: 1; min-height: 230px; cursor: col-resize; touch-action: none; user-select: none; }
+.lt-plot svg { position: absolute; inset: 0; display: block; }
+.lt-grid { stroke: var(--line); stroke-width: 1; }
+.lt-zero { stroke: var(--line-strong); stroke-width: 1; }
+.lt-tick { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.lt-leg.l { --c: var(--leg-left); }
+.lt-leg.r { --c: var(--leg-right); }
+.lt-line { fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.lt-line.is-involved { stroke-width: 2.8; }
+.lt-area { fill: var(--c); opacity: 0.07; }
+.lt-ghost { fill: none; stroke: var(--c); stroke-width: 1.2; opacity: 0.25; stroke-dasharray: 2 3; }
+.lt-rep { fill: var(--panel); stroke: var(--c); stroke-width: 1.6; }
+.lt-head-line { stroke: var(--text); stroke-width: 1; opacity: 0.35; stroke-dasharray: 3 3; }
+.lt-dot { fill: var(--c); stroke: var(--panel); stroke-width: 2.5; }
+.lt-pill { fill: var(--c); }
+.lt-pill-text { fill: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+[data-theme="dark"] .lt-pill-text { fill: #0b1220; }
+.lt-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); }
+.lt-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.lt-foot i { width: 14px; height: 3px; border-radius: 2px; }
+.lt-foot .k-l { background: var(--leg-left); }
+.lt-foot .k-r { background: var(--leg-right); }
+.lt-foot .k-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.6px solid var(--secondary); background: transparent; }
+
+@media (max-width: 1180px) {
+  .rp-player { grid-template-columns: 1fr; }
+  .rp-stage { min-height: 520px; }
+}
+@media (max-width: 640px) {
+  .rp-list { display: grid; }
+  .rp-side .rp-readouts { grid-template-columns: 1fr; }
+  .rp-stage { min-height: 440px; }
+}

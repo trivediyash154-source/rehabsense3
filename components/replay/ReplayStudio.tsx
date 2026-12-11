@@ -1,6 +1,7 @@
 "use client";
 
 import { SensorLanes } from "./SensorLanes";
+import { LiveKneeTrace } from "./LiveKneeTrace";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -212,10 +213,17 @@ function Player({ rec }: { rec: Recording }) {
           onSpeed={() => setSpeed((s) => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length])} />
       </div>
 
-      <div className="rp-readouts">
-        {(["LEFT", "RIGHT"] as Side[]).map((side) => (
-          <LegReadout key={side} side={side} motion={legs[side]} now={now} operated={operated === side} />
-        ))}
+      <div className="rp-side">
+        {state === "ready" ? (
+          <LiveKneeTrace legs={legs} now={now} duration={duration} onSeek={seek} operated={operated} />
+        ) : (
+          <div className="lt lt-empty">{state === "error" ? "No knee data in this recording." : "Loading the knee angles…"}</div>
+        )}
+        <div className="rp-readouts">
+          {(["LEFT", "RIGHT"] as Side[]).map((side) => (
+            <LegReadout key={side} side={side} motion={legs[side]} now={now} operated={operated === side} />
+          ))}
+        </div>
         <Link href={reportHref} className="rp-report">
           <FileDown size={16} aria-hidden="true" /> Open the report for this patient
         </Link>

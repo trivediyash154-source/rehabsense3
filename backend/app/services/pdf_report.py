@@ -188,7 +188,7 @@ def render_movement_report(payload: dict, *, report_id: int | None = None) -> by
     doc.text(MARGIN + 10, y + 58,
              f"Status: {STATUS_TEXT.get(sm.get('status'), sm.get('status') or '—')}"
              f"   ·   Adherence: {_f(sm.get('adherence_pct'), 0, '%')}"
-             f"   ·   Operated side: {(patient.get('operated_leg') or '—').title()}"
+             f"   ·   Involved side: {(patient.get('operated_leg') or '—').title()}"
              f"   ·   Data provenance: {(provenance or 'RECORDED').replace('_', ' ')}",
              size=8.6, color=INK)
 

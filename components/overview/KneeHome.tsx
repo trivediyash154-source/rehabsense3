@@ -44,8 +44,8 @@ export function KneeHome({ items, patientName, note }: { items: Recording[]; pat
     <div className="kh2">
       <WorkspaceHeader
         eyebrow="Overview"
-        title={patientName ? `${patientName}: bilateral movement signature` : "Bilateral movement signature"}
-        lede="Each recorded test as one picture: left knee against right knee through time. Every number below says where it came from."
+        title={patientName ? `${patientName}: both knees, replayed` : "Both knees, replayed"}
+        lede="Each recorded test replayed on two legs exactly as the sensors measured it, with the left-against-right cyclogram one click away. Every number below says where it came from."
       />
       <ProvLegend kinds={["measured", "derived", "ml", "estimate", "unavailable"]} />
 

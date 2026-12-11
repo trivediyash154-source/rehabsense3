@@ -249,7 +249,7 @@ def compare_metrics(left: dict, right: dict, operated_leg: str | None) -> dict:
     elif headline is None:
         verdict = "Both legs are calibrated. Do a few repetitions to compare them."
     elif headline["lsi_pct"] is not None:
-        verdict = (f"{headline['label']}: operated ({operated.lower()}) leg is "
+        verdict = (f"{headline['label']}: involved ({operated.lower()}) leg is "
                    f"{headline['lsi_pct']:.0f}% of the other leg "
                    f"({'at or above' if headline['lsi_pct'] >= LSI_REFERENCE_PCT else 'below'} "
                    f"the {LSI_REFERENCE_PCT:.0f}% reference); the legs differ by "
@@ -265,7 +265,7 @@ def compare_metrics(left: dict, right: dict, operated_leg: str | None) -> dict:
         "formulas": {
             "difference": "left - right",
             "asymmetry_pct": "|left - right| / max(|left|, |right|) x 100",
-            "lsi_pct": "operated leg / non-operated leg x 100 (metrics where higher is better)",
+            "lsi_pct": "involved leg / other leg x 100 (metrics where higher is better)",
         },
         "note": ("Knee angles come from two IMUs per leg (shank + thigh), relative to each leg's own "
                  "standing calibration. LSI >= 90% is the usual return-to-sport reference for "

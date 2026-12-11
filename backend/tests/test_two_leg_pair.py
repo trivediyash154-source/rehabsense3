@@ -121,7 +121,7 @@ def test_two_modules_auto_join_and_compare(client, clinician, patient_record):
         assert rom["lower_side"] == "LEFT"
         assert rom["lsi_pct"] is not None and rom["lsi_pct"] < 90.0
         assert rom["status"] == "BELOW_REFERENCE"
-        assert "operated (left) leg" in live["verdict"]
+        assert "involved (left) leg" in live["verdict"]
 
     for sid in (left["id"], right["id"]):
         r = client.post(f"/api/sessions/{sid}/end", headers=headers, json={})

@@ -13,6 +13,7 @@ import { recordingTitle, sourceLabel } from "@/components/replay/ReplayStudio";
 import type { CycloView } from "@/components/viz/Cyclogram3D";
 
 const Cyclogram3D = dynamic(() => import("@/components/viz/Cyclogram3D"), { ssr: false, loading: () => <div className="kz-fallback" /> });
+const KneeScene = dynamic(() => import("@/components/replay/KneeScene"), { ssr: false, loading: () => <div className="kz-fallback" /> });
 
 type Side = "LEFT" | "RIGHT";
 const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -20,9 +21,10 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 const deg = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? "–" : `${v.toFixed(d)}°`);
 
 /**
- * The overview's centrepiece: the test as a bilateral cyclogram (left knee
- * against right knee, through time) with transport controls, and readouts
- * that follow the playhead. One-limb tests show thigh against shank instead.
+ * The overview's centrepiece: the recorded test replayed on two 3D legs that
+ * bend exactly as measured, with the bilateral cyclogram (left knee against
+ * right knee, through time) as a second view. Transport controls and the
+ * readouts follow the playhead. One-limb tests plot thigh against shank.
  */
 export function SignatureHero({ items, index, onIndex, legs, state }: {
   items: Recording[];
@@ -33,7 +35,7 @@ export function SignatureHero({ items, index, onIndex, legs, state }: {
 }) {
   const rec = items[index];
   const { theme } = useTheme();
-  const [view, setView] = useState<CycloView>("oblique");
+  const [view, setView] = useState<CycloView | "legs">("legs");
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(2);
   const time = useRef(0);
@@ -85,7 +87,9 @@ export function SignatureHero({ items, index, onIndex, legs, state }: {
     <section className="sg" aria-label="Bilateral movement signature">
       <div className="sg-stage">
         <div className="sg-canvas">
-          {state === "ready" && pair ? (
+          {state === "ready" && pair && view === "legs" ? (
+            <KneeScene legs={legs} timeRef={time} operated={rec.operated_leg} theme={theme === "light" ? "light" : "dark"} view="three-quarter" />
+          ) : state === "ready" && pair && view !== "legs" ? (
             <Cyclogram3D pair={pair} timeRef={time} theme={theme === "light" ? "light" : "dark"} view={view} axes={axes} />
           ) : (
             <div className="kz-fallback">{state === "error" ? "This test has no knee data to plot." : "Loading the recorded streams…"}</div>
@@ -106,13 +110,20 @@ export function SignatureHero({ items, index, onIndex, legs, state }: {
             </button>
           </div>
           <div className="sg-views" role="group" aria-label="Plot view">
-            <button type="button" aria-pressed={view === "oblique"} onClick={() => setView("oblique")}>3D</button>
+            <button type="button" aria-pressed={view === "legs"} onClick={() => setView("legs")}>Legs</button>
+            <button type="button" aria-pressed={view === "oblique"} onClick={() => setView("oblique")}>Cyclogram 3D</button>
             <button type="button" aria-pressed={view === "cyclogram"} onClick={() => setView("cyclogram")}>Angle–angle</button>
           </div>
         </div>
 
         <div className="sg-key" aria-hidden="true">
-          {both ? (
+          {view === "legs" ? (
+            <>
+              <span><i className="k-l" />Left leg</span>
+              <span><i className="k-r" />Right leg</span>
+              <span>Numbers on the knees: flexion now</span>
+            </>
+          ) : both ? (
             <>
               <span><i className="k-l" />Left bent more</span>
               <span><i className="k-e" />Within a few degrees</span>
@@ -188,10 +199,10 @@ export function SignatureHero({ items, index, onIndex, legs, state }: {
             <small>involved ÷ other, mean range</small>
           </div>
         </dl>
-        <p className="sg-tagline"><Prov k="derived" /> All four come from the two knee-angle streams shown on the left.</p>
+        <p className="sg-tagline"><Prov k="derived" /> All four come from the two knee-angle streams replayed on the left.</p>
 
         <div className="sg-actions">
-          <Link href={`/workspace/live?rec=${rec.id}`} className="button"><PersonStanding size={15} aria-hidden="true" /> Body replay and sensor lanes</Link>
+          <Link href={`/workspace/live?rec=${rec.id}`} className="button"><PersonStanding size={15} aria-hidden="true" /> Live graph and sensor lanes</Link>
           <Link href={`/workspace/exercises?rec=${rec.id}`} className="button button-outline"><Dumbbell size={15} aria-hidden="true" /> Exercises for this test</Link>
         </div>
         <p className="sg-method">
