@@ -139,7 +139,8 @@ def render_movement_report(payload: dict, *, report_id: int | None = None) -> by
     def watermark(d: PdfDocument, index: int, total: int) -> None:
         if not generated_data:
             return
-        word = "SYNTHETIC DEMONSTRATION" if provenance == "SYNTHETIC_DEMONSTRATION" else "PUBLIC DATASET REPLAY"
+        word = {"SYNTHETIC_DEMONSTRATION": "SYNTHETIC DEMONSTRATION", "SIMULATED": "SIMULATED DATA"}.get(
+            provenance, "PUBLIC DATASET REPLAY")
         size, angle = 40.0, 35.0
         w = text_width(word, size, "F2")
         a = math.radians(angle)
@@ -346,6 +347,9 @@ def render_movement_report(payload: dict, *, report_id: int | None = None) -> by
     if two_leg:
         y = _two_leg_page(doc, payload, two_leg, content_w)
 
+    # How the numbers were made, what kind of number each is, and the limits
+    y = _method_page(doc, payload, content_w)
+
     # Disclaimers
     y += 10
     lines = []
@@ -366,12 +370,12 @@ def render_movement_report(payload: dict, *, report_id: int | None = None) -> by
 def _two_leg_page(doc: PdfDocument, payload: dict, items: list[dict], content_w: float) -> float:
     """One page: every two-leg recording, left vs right knee, with the LSI."""
     H = doc.height
-    operated = ((payload.get("patient") or {}).get("operated_leg") or "").title() or "?"
+    operated = ((payload.get("patient") or {}).get("operated_leg") or "").title() or "not set"
     doc.add_page()
     y = 52.0
     doc.text(MARGIN, y, "Two-leg recordings: left vs right knee", size=13, font="F2", color=INK)
-    doc.text(MARGIN, y + 16, f"One sensor module per leg (shank + thigh IMU). Operated leg: {operated}. "
-             "LSI = operated leg / other leg x 100; 90% is the usual reference.", size=8.4, color=MUTED)
+    doc.text(MARGIN, y + 16, f"One sensor module per leg (shank + thigh IMU). Involved limb: {operated}. "
+             "LSI = involved limb / other limb x 100; 90% is a commonly used reference.", size=8.4, color=MUTED)
     cols = [("Date", 70, "left"), ("Reps L/R", 56, "right"), ("ROM mean L/R", 90, "right"),
             ("Peak L/R", 76, "right"), ("Asym.", 44, "right"), ("LSI", 40, "right"), ("Source", 0, "left")]
     used = sum(c[1] for c in cols)
@@ -415,4 +419,52 @@ def _two_leg_page(doc: PdfDocument, payload: dict, items: list[dict], content_w:
     y = doc.paragraph(MARGIN, y + 2, "Knee angles come from two IMUs per leg, relative to each leg's own "
                       "standing calibration. Not validated against a goniometer; not a clinical measurement.",
                       width=content_w, size=8, color=MUTED)
+    return y
+
+
+def _method_page(doc: PdfDocument, payload: dict, content_w: float) -> float:
+    """Method, data provenance and limitations: how every number in the report was produced."""
+    doc.add_page()
+    y = 52.0
+    doc.text(MARGIN, y, "Method, data provenance and limitations", size=13, font="F2", color=INK)
+    y = doc.paragraph(MARGIN, y + 16, "Each number in this report is one of four kinds. The table says which, "
+                      "so measured sensor data is never confused with values derived from it or predicted by a model.",
+                      width=content_w, size=8.4, color=MUTED)
+    rows = [
+        ("Measured", "Accelerometer |a| (g) and gyroscope |w| (deg/s) of the thigh and shank IMUs (MPU6050, ~100 Hz); "
+                     "heel force-sensitive resistor as a raw ADC value normalised 0-1 (not newtons)."),
+        ("Derived", "Segment tilt from IMU fusion, relative to the standing calibration pose. Knee flexion = shank tilt "
+                    "+ thigh tilt. Repetitions from a peak detector; range of motion, peak angular speed and SPARC "
+                    "smoothness per repetition. LSI = involved / other x 100. Heel asymmetry = (L - R) / max(L, R)."),
+        ("ML prediction", "Activity labels from a window classifier over IMU features, reported with mean confidence. "
+                          "Trained on limited data; not validated on this hardware."),
+        ("Research metric", "Movement Quality Index (mqi-proto): equal-weight composite of timing, smoothness, "
+                            "heel-load and repetition consistency; missing components are listed, not imputed."),
+        ("Not available", "Goniometer comparison, force in newtons, clinical validation, and any diagnosis or "
+                          "prognosis. These are outside what the prototype measures."),
+    ]
+    y += 10
+    for kind, text in rows:
+        lines = wrap(text, 8.4, content_w - 120, "F1")
+        h = 8 + 11.2 * len(lines)
+        doc.rect(MARGIN, y - 9, content_w, h, fill="#f7f9fb", stroke=FAINT, width=0.4)
+        doc.text(MARGIN + 8, y + 1, kind, size=8.6, font="F2", color=INK)
+        yy = y + 1
+        for line in lines:
+            doc.text(MARGIN + 112, yy, line, size=8.4, color=INK)
+            yy += 11.2
+        y += h + 4
+    y += 8
+    doc.text(MARGIN, y, "Limitations", size=10.5, font="F2", color=INK)
+    y += 6
+    limits = [
+        "Knee angles are estimates from two IMUs per leg and have not been compared against a goniometer.",
+        "The two legs are recorded by separate boards; their streams are aligned at the first sample, so timing "
+        "differences between legs can include a start offset.",
+        "Heel force is an uncalibrated relative signal; compare sides and trends, not absolute values.",
+        "The activity model and the quality index are research outputs and are not clinically validated.",
+        "RehabSense is a research prototype, not a medical device, and does not diagnose or treat any condition.",
+    ]
+    for text in limits:
+        y = doc.paragraph(MARGIN + 10, y + 8, "- " + text, width=content_w - 10, size=8.4, color=INK)
     return y

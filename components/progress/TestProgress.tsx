@@ -1,7 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useTheme } from "@/components/ui/Providers";
+import { Prov } from "@/components/ui/Prov";
+import { legMotionFromTrace, replayApi } from "@/lib/api/replay";
+import { meanCycle } from "@/lib/biomech";
+import type { CycleRow } from "@/components/viz/Ridgeline3D";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Play } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceShell";
@@ -13,12 +19,33 @@ import { useCountUp } from "@/lib/useCountUp";
 
 type Side = "LEFT" | "RIGHT";
 
+const Ridgeline3D = dynamic(() => import("@/components/viz/Ridgeline3D"), { ssr: false, loading: () => <div className="kz-fallback" /> });
+
+/** The mean repetition curve of each leg, for the latest tests (oldest first). */
+function useCycles(items: Recording[], max = 8) {
+  const [rows, setRows] = useState<CycleRow[] | null>(null);
+  const key = items.slice(0, max).map((r) => r.id).join(",");
+  useEffect(() => {
+    let alive = true;
+    const recent = items.slice(0, max).reverse();
+    Promise.all(recent.map(async (r, i) => {
+      const legs = await Promise.all(r.legs.map((g) => replayApi.trace(g.session_id).then((t) => legMotionFromTrace(t, g.leg)).catch(() => null)));
+      const of = (s: Side) => { const m = legs.find((x) => x?.leg === s); return m ? meanCycle(m) : null; };
+      return { label: `Test ${items.length - recent.length + i + 1}`, L: of("LEFT"), R: of("RIGHT") };
+    })).then((out) => alive && setRows(out));
+    return () => { alive = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return rows;
+}
+
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Undated";
 
 /** Progress across recorded knee tests: each leg's range, and the balance between them. */
 export function TestProgress({ items }: { items: Recording[] }) {
   const c = useChartColors();
+  const { theme } = useTheme();
+  const cycles = useCycles(items);
   const tests = useMemo(() => items.slice().reverse(), [items]); // oldest first
   const rows = useMemo(
     () =>
@@ -55,6 +82,30 @@ export function TestProgress({ items }: { items: Recording[] }) {
         <Change title="Right knee range" from={first.R} to={last.R} unit="°" side="r" note={op === "RIGHT" ? "involved" : undefined} />
         <Change title="Balance between legs" from={first.lsi} to={last.lsi} unit="%" side="b"
           note={last.lsi != null ? balanceWord(last.lsi).word.toLowerCase() : undefined} />
+      </section>
+
+      <section className="rl" aria-label="Repetition shape, test by test">
+        <div className="rl-stage">
+          {cycles && cycles.some((r) => r.L || r.R)
+            ? <Ridgeline3D rows={cycles} theme={theme === "light" ? "light" : "dark"} />
+            : <div className="kz-fallback">{cycles ? "Not enough repetitions to draw a repetition shape." : "Loading the repetitions…"}</div>}
+        </div>
+        <aside className="rl-side">
+          <h3>Repetition shape, test by test <Prov k="derived" /></h3>
+          <p>
+            Each row is one test, oldest at the back. The curve is the knee&apos;s flexion over one repetition,
+            averaged over every repetition in that test and stretched to 0–100 %.
+          </p>
+          <ul>
+            <li><i className="l" />Left knee</li>
+            <li><i className="r" />Right knee</li>
+          </ul>
+          <p className="rl-read">
+            Read it like this: taller peaks mean deeper bends; when the blue and amber curves lie on top of each other,
+            the two knees moved the same way. Drag to turn the view.
+          </p>
+          <p className="rl-method">Repetitions are split halfway between detected bend peaks; up to the 8 latest tests.</p>
+        </aside>
       </section>
 
       <div className="pgx-charts">
@@ -142,7 +193,7 @@ function Change({ title, from, to, unit, side, note }: {
   const Icon = d == null || d === 0 ? ArrowRight : d > 0 ? ArrowUpRight : ArrowDownRight;
   return (
     <div className={`pgx-change s-${side}`}>
-      <span className="pgx-title">{title}{note && <em>{note}</em>}</span>
+      <span className="pgx-title">{title}{note && <em>{note}</em>}<Prov k="derived" /></span>
       <div className="pgx-vals">
         <span>{from ?? "–"}{from != null ? unit : ""}</span>
         <ArrowRight size={16} aria-hidden="true" />

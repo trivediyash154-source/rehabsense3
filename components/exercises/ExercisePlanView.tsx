@@ -13,10 +13,11 @@ import { pickPatientRecordings, replayApi, type Recording } from "@/lib/api/repl
 import { recordingTitle, useRecordingMotion } from "@/components/replay/ReplayStudio";
 import { balanceWord } from "@/lib/balance";
 import { StageTrack } from "@/components/viz/StageTrack";
+import { Prov } from "@/components/ui/Prov";
 import { GuidedSession } from "./GuidedSession";
-import { demoMotion, GOAL_LABEL, LIBRARY, metricsFrom, planFrom, type Exercise } from "@/lib/exercisePlan";
+import { GOAL_LABEL, LIBRARY, metricsFrom, planFrom, type Exercise } from "@/lib/exercisePlan";
 
-const KneeScene = dynamic(() => import("@/components/replay/KneeScene"), { ssr: false, loading: () => <div className="kz-fallback" /> });
+const KneeJoint3D = dynamic(() => import("@/components/viz/KneeJoint3D"), { ssr: false, loading: () => <div className="kz-fallback" /> });
 
 /**
  * Exercises picked from a recorded test: what to do (with a physio video and
@@ -144,7 +145,7 @@ function Planned({ rec, items, onPick, startGuided, patientId }: {
         </div>
 
         <div className="ex-detail" ref={detailRef}>
-          <Detail ex={ex} operated={m.operated} />
+          <Detail ex={ex} operated={m.operated} measured={m.opPeak} />
         </div>
       </div>
 
@@ -161,7 +162,7 @@ function Planned({ rec, items, onPick, startGuided, patientId }: {
   );
 }
 
-function Detail({ ex, operated }: { ex: Exercise; operated: "LEFT" | "RIGHT" }) {
+function Detail({ ex, operated, measured = null }: { ex: Exercise; operated: "LEFT" | "RIGHT"; measured?: number | null }) {
   const [tab, setTab] = useState<"video" | "model">("video");
   return (
     <article className="ex-card">
@@ -173,12 +174,12 @@ function Detail({ ex, operated }: { ex: Exercise; operated: "LEFT" | "RIGHT" }) 
             <Video size={14} aria-hidden="true" /> Video
           </button>
           <button type="button" role="tab" aria-selected={tab === "model"} onClick={() => setTab("model")}>
-            <Box size={14} aria-hidden="true" /> Knee range in 3D
+            <Box size={14} aria-hidden="true" /> Joint range in 3D
           </button>
         </div>
       </header>
       <div className="ex-media">
-        {tab === "video" ? <VideoPlayer key={ex.id} ex={ex} /> : <ModelDemo key={ex.id} ex={ex} operated={operated} />}
+        {tab === "video" ? <VideoPlayer key={ex.id} ex={ex} /> : <ModelDemo key={ex.id} ex={ex} operated={operated} measured={measured} />}
       </div>
       <div className="ex-how">
         <h4>How to do it</h4>
@@ -225,29 +226,16 @@ function VideoPlayer({ ex }: { ex: Exercise }) {
   );
 }
 
-function ModelDemo({ ex, operated }: { ex: Exercise; operated: "LEFT" | "RIGHT" }) {
+function ModelDemo({ ex, operated, measured }: { ex: Exercise; operated: "LEFT" | "RIGHT"; measured: number | null }) {
   const { theme } = useTheme();
-  const legs = useMemo(() => demoMotion(ex, operated), [ex, operated]);
-  const time = useRef(0);
-  const duration = legs.LEFT?.duration ?? 6;
-  useEffect(() => {
-    let raf = 0;
-    let last = performance.now();
-    const tick = (ts: number) => {
-      time.current = (time.current + (ts - last) / 1000) % duration;
-      last = ts;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [duration]);
   return (
     <div className="ex-model">
-      <KneeScene legs={legs} timeRef={time} operated={operated} theme={theme === "light" ? "light" : "dark"} view="three-quarter" bloom={false} />
-      <p className="ex-model-note">
-        Knee moves between {ex.range[0]}° and {ex.range[1]}°{ex.legs === "both" ? " on both legs" : `, ${operated.toLowerCase()} leg`}.
-        The model stands; the body position is in the video.
-      </p>
+      <KneeJoint3D range={ex.range} period={ex.period} measured={measured} side={operated} theme={theme === "light" ? "light" : "dark"} />
+      <div className="ex-model-note">
+        <span><i className="kj-k target" />Target range {ex.range[0]}–{ex.range[1]}°</span>
+        {measured != null && <span><i className={`kj-k ${operated === "LEFT" ? "l" : "r"}`} />Deepest bend in the test {Math.round(measured)}°</span>}
+        <Prov k="illustrative" label="Schematic bones" />
+      </div>
     </div>
   );
 }

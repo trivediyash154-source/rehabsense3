@@ -1,13 +1,12 @@
 "use client";
 
+import { SensorLanes } from "./SensorLanes";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileDown, Pause, Play, RotateCcw } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useTheme } from "@/components/ui/Providers";
-import { useChartColors, tooltipStyle } from "@/components/movement/Charts";
 import { useApi } from "@/lib/api/movement";
 import { useData } from "@/lib/api/DataProvider";
 import {
@@ -140,7 +139,6 @@ function RecordingList({ items, active, onPick }: { items: Recording[]; active: 
 
 function Player({ rec }: { rec: Recording }) {
   const { theme } = useTheme();
-  const colors = useChartColors();
   const { legs, state } = useRecordingMotion(rec);
   const time = useRef(0);
   const [now, setNow] = useState(0);
@@ -178,19 +176,6 @@ function Player({ rec }: { rec: Recording }) {
     setNow(time.current);
   }, [duration]);
 
-  const chart = useMemo(() => {
-    if (state !== "ready") return [];
-    const step = 0.2;
-    const out: { t: number; L?: number; R?: number }[] = [];
-    for (let t = 0; t <= duration; t += step) {
-      out.push({
-        t: Math.round(t * 10) / 10,
-        L: legs.LEFT ? Math.round(sampleLeg(legs.LEFT, t).knee * 10) / 10 : undefined,
-        R: legs.RIGHT ? Math.round(sampleLeg(legs.RIGHT, t).knee * 10) / 10 : undefined,
-      });
-    }
-    return out;
-  }, [legs, state, duration]);
 
   const operated = rec.operated_leg;
   const reportHref = `/workspace/reports`;
@@ -236,23 +221,7 @@ function Player({ rec }: { rec: Recording }) {
         </Link>
       </div>
 
-      <figure className="rp-chart">
-        <figcaption>Knee angle over the recording, left and right</figcaption>
-        <ResponsiveContainer width="100%" height={180}>
-          <LineChart data={chart} margin={{ top: 8, right: 12, bottom: 0, left: -18 }}
-            onClick={(e) => { if (e && typeof e.activeLabel === "number") seek(e.activeLabel); }}>
-            <CartesianGrid stroke={colors.grid} vertical={false} />
-            <XAxis dataKey="t" type="number" domain={[0, Math.max(1, duration)]} tick={{ fill: colors.tick, fontSize: 11 }}
-              tickFormatter={(v) => `${Math.round(v)}s`} stroke={colors.grid} />
-            <YAxis tick={{ fill: colors.tick, fontSize: 11 }} unit="°" stroke={colors.grid} />
-            <Tooltip contentStyle={tooltipStyle} formatter={(v: number, n: string) => [`${v}°`, n === "L" ? "Left knee" : "Right knee"]}
-              labelFormatter={(l) => `${l} s`} />
-            {legs.LEFT && <Line type="monotone" dataKey="L" stroke={colors.left} strokeWidth={2} dot={false} isAnimationActive={false} />}
-            {legs.RIGHT && <Line type="monotone" dataKey="R" stroke={colors.right} strokeWidth={2} dot={false} isAnimationActive={false} />}
-            <ReferenceLine x={Math.round(now * 10) / 10} stroke={colors.ink} strokeDasharray="3 3" />
-          </LineChart>
-        </ResponsiveContainer>
-      </figure>
+      <SensorLanes legs={legs} now={now} duration={duration} onSeek={seek} />
     </div>
   );
 }

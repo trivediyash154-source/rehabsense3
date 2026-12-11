@@ -1,12 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Check, Pause, Play, SkipForward, Video, X } from "lucide-react";
 import { useTheme } from "@/components/ui/Providers";
-import { demoMotion, GOAL_LABEL, type Exercise } from "@/lib/exercisePlan";
+import { GOAL_LABEL, type Exercise } from "@/lib/exercisePlan";
 
-const KneeScene = dynamic(() => import("@/components/replay/KneeScene"), { ssr: false, loading: () => <div className="kz-fallback" /> });
+const KneeJoint3D = dynamic(() => import("@/components/viz/KneeJoint3D"), { ssr: false, loading: () => <div className="kz-fallback" /> });
 
 type Phase = "work" | "rest" | "done";
 const REST_S = 30;
@@ -85,7 +85,7 @@ export function GuidedSession({ items, operated, patientId, onClose }: {
     const tick = (ts: number) => {
       clock.current += (ts - last) / 1000;
       last = ts;
-      modelTime.current = cycle.current > 0 ? clock.current % cycle.current : 0;
+      modelTime.current = cycle.current > 0 ? clock.current : 0;
       if (ts - lastUi > 100) { lastUi = ts; setT(clock.current); }
       raf = requestAnimationFrame(tick);
     };
@@ -104,7 +104,6 @@ export function GuidedSession({ items, operated, patientId, onClose }: {
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
 
-  const legs = useMemo(() => (ex ? demoMotion(ex, operated) : {}), [ex, operated]);
 
   if (phase === "done") {
     const sets = items.reduce((n, e) => n + (done.includes(e.id) ? e.sets : 0), 0);
@@ -134,7 +133,7 @@ export function GuidedSession({ items, operated, patientId, onClose }: {
         <div className="gs-media">
           <div className="gs-media-tabs" role="tablist" aria-label="Show">
             <button type="button" role="tab" aria-selected={media === "model"} onClick={() => setMedia("model")}>
-              <Box size={14} aria-hidden="true" /> Follow the model
+              <Box size={14} aria-hidden="true" /> Follow the joint
             </button>
             <button type="button" role="tab" aria-selected={media === "video"} onClick={() => setMedia("video")}>
               <Video size={14} aria-hidden="true" /> Physio video
@@ -142,8 +141,8 @@ export function GuidedSession({ items, operated, patientId, onClose }: {
           </div>
           <div className="gs-stage">
             {media === "model" ? (
-              <KneeScene key={ex.id} legs={legs} timeRef={modelTime} operated={operated} theme={themeName}
-                view="three-quarter" bloom={false} labels={false} />
+              <KneeJoint3D key={ex.id} range={ex.range} period={ex.period} measured={null} side={operated}
+                theme={themeName} timeRef={modelTime} />
             ) : (
               <iframe key={ex.id} className="ex-frame" title={`${ex.name}, exercise video`}
                 src={`https://www.youtube-nocookie.com/embed/${ex.video}?autoplay=1&mute=1&rel=0&modestbranding=1`}
