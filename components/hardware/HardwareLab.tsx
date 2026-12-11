@@ -1274,8 +1274,8 @@ function TwoLegLab() {
         {!isClinician && <p className="fine-print">Starting a recording needs a clinician account.</p>}
         {patient && !running && (
           <p className="fine-print">
-            Patient: {patient.name} · operated leg {String(patient.operated_leg).toLowerCase()} · the
-            limb symmetry index is operated leg ÷ other leg.
+            Patient: {patient.name}, involved limb {String(patient.operated_leg).toLowerCase()}, the
+            limb symmetry index is involved limb ÷ other limb.
           </p>
         )}
         {failure && <p className="fine-print hw-fail" role="alert">{failure}</p>}
@@ -1539,7 +1539,7 @@ function PairComparisonPanel({ cmp, ended }: { cmp: PairComparison | null; ended
         <p key={x.leg} className="hw-state wait">{x.leg === "LEFT" ? "Left" : "Right"} leg: {x.reason}</p>
       ))}
       <p className="fine-print">
-        Asymmetry = |L − R| ÷ the larger × 100. LSI (limb symmetry index) = operated leg ÷ other
+        Asymmetry = |L − R| ÷ the larger × 100. LSI (limb symmetry index) = involved limb ÷ other
         leg × 100, for numbers where more is better. {cmp.note}
       </p>
     </section>

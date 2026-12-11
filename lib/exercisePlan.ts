@@ -4,9 +4,9 @@ import type { LegMotion, Recording } from "@/lib/api/replay";
  * Exercise suggestions from a recorded test.
  *
  * The rules are deliberately simple and readable: they look at how far the
- * operated knee bent, whether it straightened fully, and how its range
+ * involved knee bent, whether it straightened fully, and how its range
  * compares with the other leg (the limb symmetry index, LSI). They point at
- * common early-stage ACL rehabilitation exercises; they do not prescribe.
+ * common lower-limb (knee) rehabilitation exercises; they do not prescribe.
  * Every screen that shows them says to follow the physiotherapist.
  */
 
@@ -63,13 +63,13 @@ export const LIBRARY: Exercise[] = [
   {
     id: "heel-slide", name: "Heel slides", goal: "bend",
     how: ["Lie on your back, legs straight.", "Slide the heel towards you, bending the knee as far as is comfortable.", "Slide back until straight."],
-    dose: "15 slides, 2 to 3 sets", video: "8nySM2zJxpM", source: "ACL rehabilitation, phase 1",
+    dose: "15 slides, 2 to 3 sets", video: "8nySM2zJxpM", source: "Knee rehabilitation demonstration",
     range: [0, 95], legs: "operated", period: 4, sets: 3, reps: 15,
   },
   {
     id: "seated-heel-slide", name: "Seated heel slide", goal: "bend",
     how: ["Sit on a chair, foot flat on the floor.", "Slide the foot back under the chair to bend the knee.", "Hold a few seconds, slide forward again."],
-    dose: "15 slides, 2 sets", video: "la66yOtIGuc", source: "ACL rehabilitation, phase 1",
+    dose: "15 slides, 2 sets", video: "la66yOtIGuc", source: "Knee rehabilitation demonstration",
     range: [10, 100], legs: "operated", period: 4, sets: 2, reps: 15,
   },
   {
@@ -81,7 +81,7 @@ export const LIBRARY: Exercise[] = [
   {
     id: "terminal-knee-extension", name: "Terminal knee extension", goal: "straighten",
     how: ["Loop a band behind the knee, anchored in front of you.", "Start with the knee slightly bent.", "Straighten the knee fully against the band, then ease off."],
-    dose: "15 reps, 3 sets", video: "cU1rJjacMFE", source: "ACL reconstruction rehab",
+    dose: "15 reps, 3 sets", video: "cU1rJjacMFE", source: "Knee rehabilitation demonstration",
     range: [0, 30], legs: "operated", period: 3, sets: 3, reps: 15,
   },
   {
@@ -98,26 +98,26 @@ export const LIBRARY: Exercise[] = [
   },
   {
     id: "step-up", name: "Step ups", goal: "strength",
-    how: ["Stand facing a low step (about 15 cm).", "Step up with the operated leg and straighten it fully.", "Step down slowly with the other leg."],
+    how: ["Stand facing a low step (about 15 cm).", "Step up with the involved leg and straighten it fully.", "Step down slowly with the other leg."],
     dose: "10 reps, 3 sets", video: "2g6G_GpsBoc", source: "Physio Logic",
     range: [0, 60], legs: "operated", period: 3, sets: 3, reps: 10,
   },
   {
     id: "glute-bridge", name: "Glute bridge", goal: "strength",
     how: ["Lie on your back, knees bent, feet flat.", "Squeeze the buttocks and lift the hips.", "Lower slowly."],
-    dose: "12 reps, 3 sets", video: "Xgtkb8e6_vk", source: "ACL post-op exercises",
+    dose: "12 reps, 3 sets", video: "Xgtkb8e6_vk", source: "Knee rehabilitation demonstration",
     range: [70, 90], legs: "both", period: 3, sets: 3, reps: 12,
   },
   {
     id: "single-leg-balance", name: "Single-leg balance", goal: "balance",
-    how: ["Stand on the operated leg, knee soft, near a support.", "Keep the hips level.", "Make it harder on a cushion once it feels easy."],
-    dose: "30 seconds, 3 to 5 times", video: "rL5rtGaZ5eU", source: "ACL rehab balance drill",
+    how: ["Stand on the involved leg, knee soft, near a support.", "Keep the hips level.", "Make it harder on a cushion once it feels easy."],
+    dose: "30 seconds, 3 to 5 times", video: "rL5rtGaZ5eU", source: "Balance training demonstration",
     range: [5, 15], legs: "operated", period: 2.5, sets: 3, hold: 30,
   },
   {
     id: "single-leg-bridge", name: "Single-leg bridge", goal: "balance",
-    how: ["Lie on your back, operated knee bent, other leg straight up.", "Push through the heel and lift the hips.", "Keep the hips level and lower slowly."],
-    dose: "8 to 10 reps, 3 sets", video: "vHhMo4C0z3s", source: "ACL rehabilitation, phase 3",
+    how: ["Lie on your back, involved knee bent, other leg straight up.", "Push through the heel and lift the hips.", "Keep the hips level and lower slowly."],
+    dose: "8 to 10 reps, 3 sets", video: "vHhMo4C0z3s", source: "Knee rehabilitation demonstration",
     range: [70, 90], legs: "operated", period: 3, sets: 3, reps: 8,
   },
 ];
@@ -127,9 +127,9 @@ export type Avoid = { name: string; why: string };
 const AVOID: Record<string, Avoid> = {
   deepSquat: { name: "Deep squats and full kneeling", why: "They force the knee past the bend it reached in the test." },
   lunge: { name: "Lunges", why: "A lot of load on one knee before the range and strength are back." },
-  jump: { name: "Jumping, hopping and running", why: "Landing loads the new graft hard; this waits for your physio's tests." },
-  pivot: { name: "Pivoting sports (football, badminton, kabaddi)", why: "Twisting on a planted foot is how ACL injuries happen." },
-  legExtension: { name: "Heavy seated leg-extension machine", why: "Open-chain loading near a straight knee strains a healing ACL graft early on." },
+  jump: { name: "Jumping, hopping and running", why: "Landing multiplies the load on the knee; it waits until strength and control are tested." },
+  pivot: { name: "Pivoting sports (football, badminton, kabaddi)", why: "Twisting on a planted foot puts high rotational stress through the knee." },
+  legExtension: { name: "Heavy seated leg-extension machine", why: "Heavy open-chain loading near a straight knee can stress healing knee structures early on." },
   forceBend: { name: "Forcing the bend through sharp pain", why: "Pushing hard into pain raises swelling, which then limits the range." },
   returnSport: { name: "Going back to sport without a hop test", why: "Return to sport is decided by strength and hop tests, not by range alone." },
 };
@@ -206,10 +206,10 @@ export function planFrom(m: Metrics): Plan {
   if (peak == null || peak < 90) {
     stage = {
       key: "bend",
-      title: "Get the bend back",
+      title: "Mobility: recover the bend",
       summary: peak == null
-        ? "This test has no bend reading for the operated knee, so the plan starts with gentle range work."
-        : `${side} knee bent to ${peak}°. Early on, the aim is a comfortable bend past 90° before loading it.`,
+        ? "This test has no bend reading for the involved knee, so the plan starts with gentle range work."
+        : `${side} knee bent to ${peak}°. A common early aim is a comfortable bend past 90° before loading it.`,
     };
     items.push(
       { id: "heel-slide", why: `Bends the knee a little further each slide, without body weight on it.` },
@@ -221,7 +221,7 @@ export function planFrom(m: Metrics): Plan {
   } else if (lsi != null && lsi < 80) {
     stage = {
       key: "strength",
-      title: "Even out the two legs",
+      title: "Symmetry: even out the two limbs",
       summary: `${side} knee reached ${peak}°, but moved through ${lsi}% of the other leg's range. The aim now is getting both legs to work equally.`,
     };
     items.push(
@@ -247,12 +247,12 @@ export function planFrom(m: Metrics): Plan {
   } else {
     stage = {
       key: "advanced",
-      title: "Nearly even",
-      summary: `${side} knee reached ${peak}° and ${lsi}% of the other leg's range. Harder work is your physio's call, after strength and hop tests.`,
+      title: "Near-symmetric",
+      summary: `${side} knee reached ${peak}° and ${lsi}% of the other leg's range. Progressing further is the clinician's decision, based on strength and functional tests.`,
     };
     items.push(
       { id: "single-leg-balance", why: "Keep the balance work going; make it harder on a cushion." },
-      { id: "single-leg-bridge", why: "Keeps the hamstrings strong, which protects the graft." },
+      { id: "single-leg-bridge", why: "Keeps the hamstrings and hips strong, which supports the knee." },
       { id: "step-up", why: "Use a higher step and slow the way down." },
     );
     avoid.push(AVOID.returnSport, AVOID.pivot);
@@ -283,7 +283,7 @@ export function demoMotion(ex: Exercise, operated: "LEFT" | "RIGHT"): Partial<Re
       thigh[i] = k * 0.55;
       shank[i] = k * 0.45;
     }
-    return { leg, sessionId: 0, t, knee, thigh, shank, force: null, duration, reps: [] };
+    return { leg, sessionId: 0, t, knee, thigh, shank, force: null, shankAcc: null, shankGyro: null, thighAcc: null, thighGyro: null, duration, reps: [] };
   };
   return {
     LEFT: make("LEFT", ex.legs === "both" || operated === "LEFT"),

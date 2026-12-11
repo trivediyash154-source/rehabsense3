@@ -79,7 +79,7 @@ export function KneeGauge({ side, now, peak, operated, goal = 120 }: {
         <text x={cx} y={cy + 52} textAnchor="middle" className="kg-now-label">bend now</text>
       </svg>
       <figcaption>
-        <span className="kg-name">{side === "LEFT" ? "Left knee" : "Right knee"}{operated && <em>operated</em>}</span>
+        <span className="kg-name">{side === "LEFT" ? "Left knee" : "Right knee"}{operated && <em>involved</em>}</span>
         <span className="kg-peak"><strong>{peakShown == null ? "–" : `${peakShown}°`}</strong> deepest</span>
       </figcaption>
     </figure>
@@ -102,7 +102,7 @@ export function BalanceRing({ lsi, word, tone }: { lsi: number | null; word: str
       <div className="br-copy">
         <strong>{shown == null ? "–" : `${shown}%`}</strong>
         <span>Balance: {word.toLowerCase()}</span>
-        <small>Operated knee&apos;s range against the other. 90% is the usual goal.</small>
+        <small>Involved knee&apos;s range as a % of the other (limb symmetry index). 90% is a common reference.</small>
       </div>
     </div>
   );

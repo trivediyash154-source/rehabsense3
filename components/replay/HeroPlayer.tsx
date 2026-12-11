@@ -136,7 +136,7 @@ export function HeroPlayer({ items, index, onIndex }: { items: Recording[]; inde
       </div>
 
       <aside className="hp-side">
-        <p className="hp-kicker">{rec.patient_name ?? "Recorded test"}{op ? `, operated leg ${op.toLowerCase()}` : ""}</p>
+        <p className="hp-kicker">{rec.patient_name ?? "Recorded test"}{op ? `, involved limb ${op.toLowerCase()}` : ""}</p>
         <div className="hp-gauges">
           {(["LEFT", "RIGHT"] as Side[]).map((side) => {
             const g = rec.legs.find((x) => x.leg === side);

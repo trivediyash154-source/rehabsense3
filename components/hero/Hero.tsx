@@ -138,7 +138,7 @@ export function Hero() {
           <p className="hero-focus">
             Designed around movement.
             <br />
-            <span>Initially focused on ACL rehabilitation.</span>
+            <span>Starting with the knee, built for lower-limb rehabilitation.</span>
           </p>
           <span className="mono hero-note">
             ESTIMATED INSIGHTS.

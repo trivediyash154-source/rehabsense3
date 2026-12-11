@@ -45,8 +45,8 @@ export type ScenePalette = {
 
 export function scenePalette(theme: "light" | "dark"): ScenePalette {
   return theme === "light"
-    ? { left: "#2f6fed", right: "#e0507a", idle: "#b4bdcc", bone: "#ffffff", floor: "#ffffff", grid: "#dfe5ef", ink: "#172033", skin: "#f3f5fa", cloth: "#4a5570" }
-    : { left: "#6a9dff", right: "#ff86a6", idle: "#4b5873", bone: "#eef2f8", floor: "#1a2336", grid: "#2b3750", ink: "#eef2f8", skin: "#d9e0ee", cloth: "#2a3550" };
+    ? { left: "#2563eb", right: "#d97706", idle: "#b9c1ce", bone: "#ffffff", floor: "#ffffff", grid: "#d5dce6", ink: "#0d1522", skin: "#eef1f5", cloth: "#2c3442" }
+    : { left: "#6ea2ff", right: "#f2a65a", idle: "#465062", bone: "#e7ecf3", floor: "#121925", grid: "#263042", ink: "#e7ecf3", skin: "#c9d1dd", cloth: "#1b2230" };
 }
 
 const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v));

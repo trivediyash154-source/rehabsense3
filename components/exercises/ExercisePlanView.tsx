@@ -92,7 +92,7 @@ function Planned({ rec, items, onPick, startGuided, patientId }: {
           </select>
         </label>
         <dl className="ex-facts">
-          <div><dt>{side} knee, deepest bend{m.operatedKnown ? "" : " (assumed weaker leg)"}</dt><dd>{m.opPeak != null ? `${Math.round(m.opPeak)}°` : "–"}</dd></div>
+          <div><dt>{side} knee, deepest bend{m.operatedKnown ? "" : " (assumed: the leg that bent less)"}</dt><dd>{m.opPeak != null ? `${Math.round(m.opPeak)}°` : "–"}</dd></div>
           <div><dt>Short of straight</dt><dd>{m.extensionLag != null ? `${m.extensionLag}°` : "–"}</dd></div>
           <div className={`tone-${b.tone}`}><dt>Balance with the other leg</dt><dd>{m.lsi != null ? `${m.lsi}%` : "–"} <span>{b.word}</span></dd></div>
         </dl>

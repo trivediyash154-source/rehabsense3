@@ -50,7 +50,8 @@ export function Providers({ children }: { children: ReactNode }) {
     } catch {
       // Storage can be unavailable (private mode, blocked cookies).
     }
-    updatePreference(stored === "dark" || stored === "light" ? stored : "system");
+    // Light is the default; "system" only when someone chose to follow the system.
+    updatePreference(stored === "dark" || stored === "light" || stored === "system" ? stored : "light");
     setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
     setReady(true);
   }, []);
@@ -84,7 +85,7 @@ export function Providers({ children }: { children: ReactNode }) {
     updatePreference(next);
     // Remembered on this device only with preference consent (lib/consent);
     // otherwise it applies to this visit and is not written down.
-    storePreference(themeKey, next === "system" ? null : next);
+    storePreference(themeKey, next);
     track("theme_changed", {
       theme:
         next === "system"

@@ -735,7 +735,7 @@ function Foundation() {
 /* ---------------- 10 · Responsible-use editorial ---------------- */
 function Responsible() {
   const rows: [string, string][] = [
-    ["A research prototype", "RehabSense is a prototype/research system, initially designed for ACL rehabilitation and related lower-limb recovery use cases. It is not presented as a certified or clinically validated medical device."],
+    ["A research prototype", "RehabSense is a prototype/research system, initially designed for knee and lower-limb rehabilitation and related lower-limb recovery use cases. It is not presented as a certified or clinically validated medical device."],
     ["Estimates, not diagnoses", "Knee motion, symmetry, cadence, repetition quality and recovery indicators are estimates. RehabSense does not diagnose conditions or replace clinical evaluation."],
     ["People interpret the pattern", "The system is intended to support patients and physiotherapists outside specialized motion-capture laboratories. Clinical context and professional judgment remain essential."],
     ["Privacy with clear boundaries", "Data you record is stored in this deployment's own database and is readable only by your account and clinicians assigned to that patient. Optional event collection excludes passwords, codes, tokens, contact messages and medical data — only allowlisted event names and allowlisted property values can be sent. Contact details are transmitted only to a configured delivery service so the team can respond; hosting infrastructure may also process standard request metadata. Do not submit health records. Controller details, retention periods and user-rights processes must be established before public data collection."],

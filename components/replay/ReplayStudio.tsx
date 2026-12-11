@@ -211,7 +211,7 @@ function Player({ rec }: { rec: Recording }) {
             <p className="rp-sub">
               {sourceLabel(rec.mode)}
               {rec.patient_name ? `, ${rec.patient_name}` : ""}
-              {operated ? `, operated leg ${operated.toLowerCase()}` : ""}
+              {operated ? `, involved limb ${operated.toLowerCase()}` : ""}
             </p>
           </div>
           <div className="rp-views" role="group" aria-label="Camera">
@@ -318,7 +318,7 @@ function LegReadout({ side, motion, now, operated }: { side: Side; motion?: LegM
     <section className={`rp-leg rp-leg-${side.toLowerCase()}`}>
       <header>
         <h3>{name}</h3>
-        {operated && <span className="rp-op">Operated</span>}
+        {operated && <span className="rp-op">Involved</span>}
       </header>
       <div className="rp-knee">
         <Gonio value={s.knee} max={Math.max(90, peak)} />

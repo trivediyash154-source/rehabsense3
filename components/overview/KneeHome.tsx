@@ -5,10 +5,12 @@ import { useMemo, useState } from "react";
 import { ArrowRight, FileDown, Play } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceShell";
-import { HeroPlayer } from "@/components/replay/HeroPlayer";
-import { sourceLabel } from "@/components/replay/ReplayStudio";
+import { SignatureHero } from "@/components/overview/SignatureHero";
+import { Insights, LoadSymmetry, QualityBreakdown, RepEvidence, useAnalyses } from "@/components/overview/Evidence";
+import { ProvLegend } from "@/components/ui/Prov";
+import { sourceLabel, useRecordingMotion } from "@/components/replay/ReplayStudio";
 import { tooltipStyle, useChartColors } from "@/components/movement/Charts";
-import type { Recording, RecordingLeg } from "@/lib/api/replay";
+import type { Recording } from "@/lib/api/replay";
 import { metricsFrom, planFrom, GOAL_LABEL } from "@/lib/exercisePlan";
 import { balanceWord } from "@/lib/balance";
 import { StageTrack } from "@/components/viz/StageTrack";
@@ -30,7 +32,8 @@ export function KneeHome({ items, patientName, note }: { items: Recording[]; pat
   const rec = items[Math.min(index, items.length - 1)];
   const metrics = useMemo(() => metricsFrom(rec), [rec]);
   const plan = useMemo(() => planFrom(metrics), [metrics]);
-  const first = patientName?.split(" ")[0];
+  const { legs, state } = useRecordingMotion(rec);
+  const analyses = useAnalyses(rec);
 
   const pick = (i: number) => {
     setIndex(i);
@@ -41,19 +44,28 @@ export function KneeHome({ items, patientName, note }: { items: Recording[]; pat
     <div className="kh2">
       <WorkspaceHeader
         eyebrow="Overview"
-        title={first ? `${first}'s knees, test by test` : "Latest knee tests"}
-        lede="Replay any recorded test in 3D, see how the two legs compare, and what to work on next."
+        title={patientName ? `${patientName}: bilateral movement signature` : "Bilateral movement signature"}
+        lede="Each recorded test as one picture: left knee against right knee through time. Every number below says where it came from."
       />
+      <ProvLegend kinds={["measured", "derived", "ml", "estimate", "unavailable"]} />
 
       {note && <p className="kh2-note">{note}</p>}
-      <HeroPlayer items={items} index={index} onIndex={(i) => setIndex(Math.max(0, Math.min(items.length - 1, i)))} />
+      <SignatureHero items={items} index={index} legs={legs} state={state}
+        onIndex={(i) => setIndex(Math.max(0, Math.min(items.length - 1, i)))} />
 
-      <StageTrack stage={plan.stage.key} />
+      <div className="kh2-grid a">
+        <Insights rec={rec} legs={legs} analyses={analyses} />
+        <LoadSymmetry legs={legs} analyses={analyses} />
+      </div>
 
-      <div className="kh2-row">
-        <LeftRight rec={rec} lsi={metrics.lsi} operated={metrics.operated} />
+      <RepEvidence analyses={analyses} />
+
+      <div className="kh2-grid b">
+        <QualityBreakdown analyses={analyses} />
         <NextSteps plan={plan} recId={rec.id} />
       </div>
+
+      <StageTrack stage={plan.stage.key} />
 
       <Trend items={items} active={rec.id} />
 
@@ -63,58 +75,6 @@ export function KneeHome({ items, patientName, note }: { items: Recording[]; pat
 }
 
 /* ------------------------------------------------------------------ */
-
-function LeftRight({ rec, lsi, operated }: { rec: Recording; lsi: number | null; operated: Side }) {
-  const L = rec.legs.find((g) => g.leg === "LEFT");
-  const R = rec.legs.find((g) => g.leg === "RIGHT");
-  const rows: { label: string; unit: string; get: (g?: RecordingLeg) => number | null }[] = [
-    { label: "Deepest bend", unit: "°", get: (g) => g?.peak_flexion_deg ?? null },
-    { label: "Average range per bend", unit: "°", get: (g) => g?.rom_deg_mean ?? null },
-    { label: "Bends counted", unit: "", get: (g) => g?.repetitions ?? null },
-    { label: "Time recorded", unit: "s", get: (g) => g?.duration_s ?? null },
-  ];
-  const b = balanceWord(lsi);
-  return (
-    <section className="kh2-card lr">
-      <header>
-        <h3>Left and right, side by side</h3>
-        <p>Longer bar means more. Both legs should end up about the same.</p>
-      </header>
-      <div className="lr-legend" aria-hidden="true">
-        <span className="l">Left{operated === "LEFT" ? " (operated)" : ""}</span>
-        <span className="r">Right{operated === "RIGHT" ? " (operated)" : ""}</span>
-      </div>
-      <div className="lr-rows">
-        {rows.map((row) => {
-          const a = row.get(L);
-          const c = row.get(R);
-          const max = Math.max(1, Math.abs(a ?? 0), Math.abs(c ?? 0));
-          const f = (v: number | null) => (v == null ? "–" : `${Math.round(v)}${row.unit}`);
-          return (
-            <div key={row.label} className="lr-row">
-              <span className="lr-val l">{f(a)}</span>
-              <div className="lr-bar l"><i style={{ width: `${a == null ? 0 : (Math.abs(a) / max) * 100}%` }} /></div>
-              <span className="lr-label">{row.label}</span>
-              <div className="lr-bar r"><i style={{ width: `${c == null ? 0 : (Math.abs(c) / max) * 100}%` }} /></div>
-              <span className="lr-val r">{f(c)}</span>
-            </div>
-          );
-        })}
-      </div>
-      <div className={`lr-balance tone-${b.tone}`}>
-        <div>
-          <strong>{lsi != null ? `${lsi}%` : "–"}</strong>
-          <span>{b.word}</span>
-        </div>
-        <p>
-          {lsi != null
-            ? `The ${operated.toLowerCase()} knee moved through ${lsi}% of the other knee's range. Physios usually look for 90% or more before harder exercise.`
-            : "Record both legs together to see how evenly they move."}
-        </p>
-      </div>
-    </section>
-  );
-}
 
 function NextSteps({ plan, recId }: { plan: ReturnType<typeof planFrom>; recId: number }) {
   return (

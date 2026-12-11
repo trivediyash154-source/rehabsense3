@@ -46,6 +46,11 @@ export type LegMotion = {
   thigh: Float32Array;
   shank: Float32Array;
   force: Float32Array | null;
+  /** Measured IMU magnitudes per segment: |a| in g and |ω| in deg/s (null when not in the trace). */
+  shankAcc: Float32Array | null;
+  shankGyro: Float32Array | null;
+  thighAcc: Float32Array | null;
+  thighGyro: Float32Array | null;
   duration: number;
   /** Times of detected bends (local knee maxima), for the timeline marks. */
   reps: { t: number; peak: number }[];
@@ -60,6 +65,11 @@ export function legMotionFromTrace(trace: SessionTrace, leg: "LEFT" | "RIGHT"): 
   const ish = col("left_tilt_deg");
   const ith = col("right_tilt_deg");
   const ifo = trace.columns.findIndex((c) => c.startsWith("force_"));
+  const isa = col("left_acc_g");
+  const isg = col("left_gyro_dps");
+  const ita = col("right_acc_g");
+  const itg = col("right_gyro_dps");
+
   if (it < 0 || ik < 0) return null;
   const rows = trace.rows.filter((r) => r[it] != null && r[ik] != null);
   if (rows.length < 5) return null;
@@ -70,6 +80,11 @@ export function legMotionFromTrace(trace: SessionTrace, leg: "LEFT" | "RIGHT"): 
   const thigh = new Float32Array(n);
   const shank = new Float32Array(n);
   const force = ifo >= 0 ? new Float32Array(n) : null;
+  const arr = (i: number) => (i >= 0 ? new Float32Array(n) : null);
+  const shankAcc = arr(isa);
+  const shankGyro = arr(isg);
+  const thighAcc = arr(ita);
+  const thighGyro = arr(itg);
   rows.forEach((r, i) => {
     t[i] = (r[it] as number) - t0;
     knee[i] = r[ik] as number;
@@ -79,8 +94,15 @@ export function legMotionFromTrace(trace: SessionTrace, leg: "LEFT" | "RIGHT"): 
     thigh[i] = th ?? knee[i] * 0.45;
     shank[i] = sh ?? knee[i] - thigh[i];
     if (force) force[i] = (r[ifo] as number | null) ?? 0;
+    if (shankAcc) shankAcc[i] = (r[isa] as number | null) ?? 0;
+    if (shankGyro) shankGyro[i] = (r[isg] as number | null) ?? 0;
+    if (thighAcc) thighAcc[i] = (r[ita] as number | null) ?? 0;
+    if (thighGyro) thighGyro[i] = (r[itg] as number | null) ?? 0;
   });
-  return { leg, sessionId: trace.session_id, t, knee, thigh, shank, force, duration: t[n - 1], reps: findBends(t, knee) };
+  return {
+    leg, sessionId: trace.session_id, t, knee, thigh, shank, force, shankAcc, shankGyro, thighAcc, thighGyro,
+    duration: t[n - 1], reps: findBends(t, knee),
+  };
 }
 
 /** Local maxima of the knee angle that stand out from the recording's range. */

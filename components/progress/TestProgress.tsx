@@ -51,8 +51,8 @@ export function TestProgress({ items }: { items: Recording[] }) {
       />
 
       <section className="pgx-compare" aria-label="First test against latest test">
-        <Change title="Left knee range" from={first.L} to={last.L} unit="°" side="l" note={op === "LEFT" ? "operated" : undefined} />
-        <Change title="Right knee range" from={first.R} to={last.R} unit="°" side="r" note={op === "RIGHT" ? "operated" : undefined} />
+        <Change title="Left knee range" from={first.L} to={last.L} unit="°" side="l" note={op === "LEFT" ? "involved" : undefined} />
+        <Change title="Right knee range" from={first.R} to={last.R} unit="°" side="r" note={op === "RIGHT" ? "involved" : undefined} />
         <Change title="Balance between legs" from={first.lsi} to={last.lsi} unit="%" side="b"
           note={last.lsi != null ? balanceWord(last.lsi).word.toLowerCase() : undefined} />
       </section>
@@ -61,7 +61,7 @@ export function TestProgress({ items }: { items: Recording[] }) {
         <section className="kh2-card">
           <header>
             <h3>Range of each knee, test by test</h3>
-            <p>Oldest test on the left. The operated knee should climb towards the other one.</p>
+            <p>Oldest test on the left. The involved knee should converge towards the other one.</p>
           </header>
           <ResponsiveContainer width="100%" height={260}>
             <AreaChart data={rows} margin={{ top: 10, right: 16, bottom: 4, left: -12 }}>
@@ -84,7 +84,7 @@ export function TestProgress({ items }: { items: Recording[] }) {
         <section className="kh2-card">
           <header>
             <h3>Balance, test by test</h3>
-            <p>Operated knee&apos;s range as a share of the other knee&apos;s. The dashed line is 90%, where physios usually start harder work.</p>
+            <p>Involved knee&apos;s range as a share of the other knee&apos;s (limb symmetry index). The dashed line is 90%, a common reference threshold.</p>
           </header>
           {withLsi.length ? (
             <ResponsiveContainer width="100%" height={260}>

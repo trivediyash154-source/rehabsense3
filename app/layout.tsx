@@ -9,7 +9,8 @@ import { themeBootScript } from "@/lib/theme";
 import { CookieConsent } from "@/components/ui/CookieConsent";
 // Self-hosted (fontsource, bundled at build): no request to a font CDN, so
 // the app looks the same offline and on a phone hotspot.
-import "@fontsource-variable/figtree";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./globals.css";
 import { siteUrl as siteUrl_ } from "@/lib/config.server";
 
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
     "rehabilitation",
     "wearable sensing",
     "gait analysis",
-    "ACL recovery",
+    "lower limb rehabilitation",
     "research prototype",
   ],
   openGraph: {
