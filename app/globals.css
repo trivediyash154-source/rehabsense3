@@ -9373,7 +9373,7 @@ details.prov-legend dl div { display: grid; grid-template-columns: 130px 1fr; ga
 /* sensor rig */
 .pg-guide { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .pg-guide-stage { min-height: 440px; }
-.pg-guide-tag { position: absolute; top: 12px; left: 12px; }
+.pg-guide-tag { position: absolute; top: 12px; right: 12px; }
 .pg-guide-keys .k1 { background: var(--leg-left); }
 .pg-guide-keys .k2 { background: var(--leg-right); }
 .pg-guide-keys .kx { background: #e11d48; border-radius: 1px; width: 10px; height: 3px; }
