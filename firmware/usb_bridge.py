@@ -18,13 +18,16 @@ started for its leg. Serial protocol (one line each):
 
 import argparse
 import asyncio
+import os
 import threading
 import time
 
 import serial  # pyserial
 import websockets
 
-BAUD = 921600
+# The firmware runs its USB serial at 921600. RS_BRIDGE_BAUD exists only for the
+# self-test, whose pseudo-terminals cannot take that non-standard speed.
+BAUD = int(os.environ.get("RS_BRIDGE_BAUD", "921600"))
 RETRY_S = 3.0
 
 
@@ -63,7 +66,13 @@ class Board:
 
     def write(self, text: str) -> None:
         with self.lock:
-            self.ser.write((text + "\n").encode())
+            try:
+                self.ser.write((text + "\n").encode())
+            except (serial.SerialException, OSError) as exc:
+                # The board was unplugged. Exit; bridge_watch starts a fresh
+                # relay when it is plugged back in.
+                self.log(f"USB unplugged ({exc}); relay stops")
+                os._exit(1)
 
     async def wait_ready(self) -> None:
         """Until the board answers (it also says @READY by itself after a reset)."""
